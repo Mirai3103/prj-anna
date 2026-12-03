@@ -27,16 +27,17 @@ bun run dev            # http://localhost:3000
 
 Sân khấu dùng `pixi-live2d-display` (entry `cubism4`) trên `@pixi/*` v6 (ADR-0002). Đừng nâng Pixi.
 
-- `bun install` tự chạy `scripts/fetch-live2d.ts` (postinstall): tải Cubism SDK for Web 5-r.3 (cache ở `.cache/`) rồi chép Cubism Core, model mẫu Hiyori và một file giọng mẫu vào `public/live2d/`. Cả hai thư mục bị git ignore. Chạy lại bằng tay: `bun run live2d:fetch`.
+- `bun install` tự chạy `scripts/fetch-live2d.ts` (postinstall): tải Cubism SDK for Web 5-r.3 (cache ở `.cache/`) rồi chép Cubism Core và model mẫu Hiyori vào `public/live2d/`. Cả hai thư mục bị git ignore. Chạy lại bằng tay: `bun run live2d:fetch`.
 - Bản patch airi dùng cho `pixi-live2d-display` nằm ở `patches/`, áp qua `patchedDependencies` của Bun (spec ghi `pnpm patch`, nhưng repo dùng Bun). Chỉ giữ phần `dist/` của patch gốc.
 - Đường dẫn model khai báo trong định nghĩa Nhân vật: `src/character/anna.ts`.
-- Lip-sync theo âm lượng: Sân khấu nhận một `VoiceLevelSource` bất kỳ (`src/components/stage/lip-sync.ts`). `playVoice()` trong `voice-playback.ts` phát audio qua Web Audio và trả về nguồn đó. Nút "Phát thử" dùng nó với file giọng mẫu.
+- Lip-sync theo âm lượng: Sân khấu nhận một `VoiceLevelSource` bất kỳ (`src/components/stage/lip-sync.ts`). `playVoice()` trong `voice-playback.ts` phát audio qua Web Audio và trả về nguồn đó. `anna-voice.tsx` dùng nó để đọc câu trả lời của Anna.
 
 ## Backend và lưu trữ
 
-- Mọi logic server nằm trong `createBackend({ model, db })` (`src/server/backend.ts`). Route `/api/chat` và server function trong `src/server/conversations.functions.ts` chỉ là vỏ mỏng gọi nó. `src/server/composition.server.ts` là nơi duy nhất đọc env. `src/server.ts` dựng Backend ngay khi server khởi động, nên thiếu biến bắt buộc là báo tên từng biến ngay.
+- Mọi logic server nằm trong `createBackend({ model, tts, db })` (`src/server/backend.ts`). Route `/api/chat` và server function trong `src/server/conversations.functions.ts` chỉ là vỏ mỏng gọi nó. `src/server/composition.server.ts` là nơi duy nhất đọc env. `src/server.ts` dựng Backend ngay khi server khởi động, nên thiếu biến bắt buộc là báo tên từng biến ngay.
 - SQLite qua Drizzle + better-sqlite3. Sửa `src/db/schema.ts` rồi `bun run db:generate` để sinh migration vào `drizzle/` (commit thư mục này). App tự chạy migration khi mở database, test dùng cùng migration trên SQLite in-memory.
 - LLM: dịch vụ tương thích OpenAI qua `@ai-sdk/openai-compatible`. Không retry tự động; câu trả lời lỗi hoặc đứt giữa chừng không được lưu.
+- Giọng nói của Anna: interface `TextToSpeech` (`src/server/speech/`), adapter chọn qua `TTS_PROVIDER` (hiện có `elevenlabs`). Thêm dịch vụ mới: viết một adapter rồi đăng ký vào `TTS_PROVIDERS` trong composition root, kèm các biến env nó cần. Câu trả lời đã stream xong được gửi lên `/api/speak`; `Backend.speak` lọc markdown rồi mới gọi TTS. TTS lỗi thì chỉ mất tiếng, chữ vẫn hiện. Nút loa trên khung chat tắt tiếng (giữ trong tab, tắt thì không gọi TTS).
 
 ## Giao diện
 

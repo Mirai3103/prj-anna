@@ -1,9 +1,10 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { useState } from "react";
 import { anna } from "#/character/anna";
 import { ConversationSidebar } from "#/components/conversations/conversation-sidebar";
-import type { VoiceLevelSource } from "#/components/stage/lip-sync";
-import { SampleVoiceButton } from "#/components/stage/sample-voice-button";
+import {
+	AnnaVoiceContext,
+	useAnnaVoiceController,
+} from "#/components/stage/anna-voice";
 import { Stage } from "#/components/stage/stage";
 import { listConversationsFn } from "#/server/conversations.functions";
 
@@ -19,20 +20,19 @@ export const Route = createFileRoute("/_stage")({
 
 function StageLayout() {
 	const conversations = Route.useLoaderData();
-	const [voice, setVoice] = useState<VoiceLevelSource | null>(null);
+	// Lives here, not in the chat, so Anna keeps talking while the player switches Conversations.
+	const { voice, controls } = useAnnaVoiceController();
 
 	return (
-		<main className="relative h-dvh w-full overflow-hidden">
-			<Stage character={anna} voice={voice} className="absolute inset-0" />
-			{/* Lets clicks through to the Stage around the sidebar, or below it once collapsed. */}
-			<div className="pointer-events-none absolute inset-y-3 left-3 hidden flex-col items-start *:pointer-events-auto md:flex">
-				<ConversationSidebar conversations={conversations} />
-			</div>
-			<Outlet />
-			<SampleVoiceButton
-				onVoiceChange={setVoice}
-				className="absolute bottom-4 left-1/2 -translate-x-1/2"
-			/>
-		</main>
+		<AnnaVoiceContext value={controls}>
+			<main className="relative h-dvh w-full overflow-hidden">
+				<Stage character={anna} voice={voice} className="absolute inset-0" />
+				{/* Lets clicks through to the Stage around the sidebar, or below it once collapsed. */}
+				<div className="pointer-events-none absolute inset-y-3 left-3 hidden flex-col items-start *:pointer-events-auto md:flex">
+					<ConversationSidebar conversations={conversations} />
+				</div>
+				<Outlet />
+			</main>
+		</AnnaVoiceContext>
 	);
 }

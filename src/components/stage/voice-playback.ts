@@ -12,7 +12,8 @@ let sharedContext: AudioContext | undefined;
 
 /**
  * Plays encoded audio (WAV, MP3…) through Web Audio and exposes its level for lip-sync.
- * Call it from a user gesture the first time, so the browser lets the AudioContext start.
+ * The browser only lets the AudioContext start once the page has had a user gesture (a click,
+ * a key press), which sending a message always is.
  */
 export async function playVoice(audio: ArrayBuffer): Promise<VoicePlayback> {
 	sharedContext ??= new AudioContext();

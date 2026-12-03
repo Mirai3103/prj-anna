@@ -11,9 +11,13 @@ import { anna } from "#/character/anna";
 import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
+import { speakableText } from "./speech/speakable-text";
+import type { TextToSpeech } from "./speech/text-to-speech";
 
 export interface BackendDeps {
 	model: LanguageModel;
+	/** Reads Anna's replies aloud. */
+	tts: TextToSpeech;
 	db: Db;
 	/** Randomness for tools such as `roll_dice`, in [0, 1) like `Math.random`. */
 	random: () => number;
@@ -51,7 +55,7 @@ export class ConversationNotFoundError extends Error {
  * Backend: all server-side logic. Routes and server functions are thin shells around it; the
  * composition root builds it with the real model and database.
  */
-export function createBackend({ model, db, random, now }: BackendDeps) {
+export function createBackend({ model, tts, db, random, now }: BackendDeps) {
 	const tools = createAnnaTools({ random });
 
 	async function getConversation(id: string): Promise<Conversation | null> {
@@ -177,6 +181,16 @@ export function createBackend({ model, db, random, now }: BackendDeps) {
 					await saveMessage(conversationId, responseMessage);
 				},
 			});
+		},
+
+		/**
+		 * Anna's reply read aloud, as encoded audio. Markdown is stripped so it is never read out;
+		 * `null` when nothing is left to say, and the TTS service is not called.
+		 */
+		async speak(text: string): Promise<Blob | null> {
+			const spoken = speakableText(text);
+			if (!spoken) return null;
+			return tts.synthesize(spoken);
 		},
 	};
 }

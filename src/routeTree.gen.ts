@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StageRouteImport } from './routes/_stage'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiSpeakRouteImport } from './routes/api/speak'
 import { Route as StageCConversationIdRouteImport } from './routes/_stage.c.$conversationId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -28,6 +29,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSpeakRoute = ApiSpeakRouteImport.update({
+  id: '/api/speak',
+  path: '/api/speak',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StageCConversationIdRoute = StageCConversationIdRouteImport.update({
   id: '/c/$conversationId',
   path: '/c/$conversationId',
@@ -37,11 +43,13 @@ const StageCConversationIdRoute = StageCConversationIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/speak': typeof ApiSpeakRoute
   '/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/speak': typeof ApiSpeakRoute
   '/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRoutesById {
@@ -49,20 +57,28 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_stage': typeof StageRouteWithChildren
   '/api/chat': typeof ApiChatRoute
+  '/api/speak': typeof ApiSpeakRoute
   '/_stage/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/chat' | '/c/$conversationId'
+  fullPaths: '/' | '/api/chat' | '/api/speak' | '/c/$conversationId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/chat' | '/c/$conversationId'
-  id: '__root__' | '/' | '/_stage' | '/api/chat' | '/_stage/c/$conversationId'
+  to: '/' | '/api/chat' | '/api/speak' | '/c/$conversationId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_stage'
+    | '/api/chat'
+    | '/api/speak'
+    | '/_stage/c/$conversationId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StageRoute: typeof StageRouteWithChildren
   ApiChatRoute: typeof ApiChatRoute
+  ApiSpeakRoute: typeof ApiSpeakRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -86,6 +102,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/speak': {
+      id: '/api/speak'
+      path: '/api/speak'
+      fullPath: '/api/speak'
+      preLoaderRoute: typeof ApiSpeakRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_stage/c/$conversationId': {
@@ -112,6 +135,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StageRoute: StageRouteWithChildren,
   ApiChatRoute: ApiChatRoute,
+  ApiSpeakRoute: ApiSpeakRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

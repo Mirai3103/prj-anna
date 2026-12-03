@@ -5,6 +5,3 @@
 
 /** Cubism Core 5 runtime. pixi-live2d-display needs it on `window` before it is imported. */
 export const CUBISM_CORE_URL = "/live2d/cubism-core/live2dcubismcore.min.js";
-
-/** A short spoken clip from Live2D's samples, used by the "Phát thử" button. */
-export const SAMPLE_VOICE_URL = "/live2d/samples/voice.wav";

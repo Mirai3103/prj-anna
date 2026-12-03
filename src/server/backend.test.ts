@@ -9,6 +9,7 @@ import {
 	createBackend,
 	MAX_STEPS_PER_TURN,
 } from "./backend";
+import type { TextToSpeech } from "./speech/text-to-speech";
 
 /** A Backend on a fresh in-memory database, with a model that streams `replies` in turn. */
 function setup(...replies: string[]) {
@@ -23,13 +24,28 @@ function setupWithModel(
 	model: MockLanguageModelV4,
 	random: () => number = Math.random,
 ) {
+	const tts = fakeTextToSpeech();
 	const backend = createBackend({
 		model,
+		tts,
 		db: createDb(":memory:"),
 		random,
 		now: tickingClock(),
 	});
-	return { backend, model };
+	return { backend, model, tts };
+}
+
+/** A TextToSpeech that records what it was asked to read and answers with a fixed clip. */
+function fakeTextToSpeech() {
+	const spoken: string[] = [];
+	const tts: TextToSpeech & { spoken: string[] } = {
+		spoken,
+		async synthesize(text) {
+			spoken.push(text);
+			return new Blob([`audio of ${text}`], { type: "audio/mpeg" });
+		},
+	};
+	return tts;
 }
 
 /** A clock that moves forward one second on every reading, so saves never share a timestamp. */
@@ -401,5 +417,71 @@ describe("roll_dice", () => {
 		expect(
 			reply?.parts.filter((part) => part.type === "tool-roll_dice"),
 		).toHaveLength(MAX_STEPS_PER_TURN);
+	});
+});
+
+describe("speak", () => {
+	it("đưa câu trả lời cho TTS và trả về audio của nó", async () => {
+		const { backend, tts } = setup();
+
+		const audio = await backend.speak("Chào bạn nha!");
+
+		expect(tts.spoken).toEqual(["Chào bạn nha!"]);
+		expect(audio?.type).toBe("audio/mpeg");
+		expect(await audio?.text()).toBe("audio of Chào bạn nha!");
+	});
+
+	it.each([
+		[
+			"in đậm, in nghiêng",
+			"**Chào** bạn _nha_, *vui* __lắm__!",
+			"Chào bạn nha, vui lắm!",
+		],
+		[
+			"tiêu đề",
+			"## Luật chơi\nAi đổ cao nhất đi trước.",
+			"Luật chơi\nAi đổ cao nhất đi trước.",
+		],
+		[
+			"gạch đầu dòng",
+			"Cần có:\n- bàn cờ\n* xúc xắc\n+ tiền",
+			"Cần có:\nbàn cờ\nxúc xắc\ntiền",
+		],
+		[
+			"liên kết và ảnh",
+			"Xem [luật](https://luat.vn) và ![bàn cờ](a.png) nhé",
+			"Xem luật và bàn cờ nhé",
+		],
+		[
+			"code",
+			"Gõ `đổ` là được.\n```\nroll_dice()\n```",
+			"Gõ đổ là được.\nroll_dice()",
+		],
+		["trích dẫn, kẻ ngang", "> Câu cũ\n\n---\n\nCâu mới", "Câu cũ\nCâu mới"],
+		[
+			"chữ gạch ngang thì bỏ luôn, không đọc",
+			"Tổng là ~~6~~ 7 nha",
+			"Tổng là 7 nha",
+		],
+		[
+			"dấu * trong phép nhân không phải in nghiêng",
+			"Ra 2*3 nè, *thật* đó",
+			"Ra 2*3 nè, thật đó",
+		],
+	])("lọc markdown (%s) trước khi đưa cho TTS", async (_, reply, spoken) => {
+		const { backend, tts } = setup();
+
+		await backend.speak(reply);
+
+		expect(tts.spoken).toEqual([spoken]);
+	});
+
+	it("không còn chữ nào để đọc thì không gọi TTS và trả về null", async () => {
+		const { backend, tts } = setup();
+
+		const audio = await backend.speak("  \n---\n**  **\n");
+
+		expect(audio).toBeNull();
+		expect(tts.spoken).toEqual([]);
 	});
 });

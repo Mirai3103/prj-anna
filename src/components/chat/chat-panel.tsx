@@ -7,8 +7,14 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useAnnaVoice } from "#/components/stage/anna-voice";
 import { Button } from "#/components/ui/button";
-import { MicIcon, SendIcon } from "#/components/ui/icons";
+import {
+	MicIcon,
+	SendIcon,
+	SpeakerIcon,
+	SpeakerOffIcon,
+} from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage, DiceRoll } from "#/server/anna-tools";
 
@@ -26,7 +32,8 @@ interface ChatPanelProps {
 
 /**
  * Translucent chat panel floating on the right of the Stage. Mount it with `key={conversationId}`
- * so switching Conversations starts a fresh chat. Push-to-talk comes with the speech ticket.
+ * so switching Conversations starts a fresh chat. Each whole reply is read aloud once it has
+ * streamed. Push-to-talk comes with the speech ticket.
  */
 export function ChatPanel({
 	conversationId,
@@ -35,6 +42,7 @@ export function ChatPanel({
 	className,
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
+	const voice = useAnnaVoice();
 	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
 		id: conversationId,
 		messages: initialMessages,
@@ -45,7 +53,12 @@ export function ChatPanel({
 				body: { id, message: messages.at(-1) },
 			}),
 		}),
-		onFinish: () => onConversationChange(),
+		onFinish: ({ message, isAbort, isDisconnect, isError }) => {
+			onConversationChange();
+			// A broken reply is shown as failed, not read aloud.
+			if (isAbort || isDisconnect || isError) return;
+			voice.say(spokenTextOf(message));
+		},
 	});
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: notify once per reply, not per callback identity.
@@ -98,8 +111,24 @@ export function ChatPanel({
 				className,
 			)}
 		>
-			<header className="px-4 pt-3 pb-2">
+			<header className="flex items-center justify-between px-4 pt-3 pb-2">
 				<h2 className="text-base font-semibold text-primary-900">Anna</h2>
+				<Button
+					variant="ghost"
+					shape="circle"
+					size="sm"
+					aria-label="Tắt tiếng"
+					aria-pressed={voice.muted}
+					title={voice.muted ? "Bật tiếng Anna" : "Tắt tiếng Anna"}
+					onClick={() => voice.setMuted(!voice.muted)}
+					className="-mr-2"
+				>
+					{voice.muted ? (
+						<SpeakerOffIcon className="size-4" />
+					) : (
+						<SpeakerIcon className="size-4" />
+					)}
+				</Button>
 			</header>
 
 			<div
@@ -250,6 +279,14 @@ function DiceCard({
 			)}
 		</div>
 	);
+}
+
+/** What Anna says aloud for a reply: only her words, never the tool call cards between them. */
+function spokenTextOf(message: AnnaUIMessage): string {
+	return message.parts
+		.flatMap((part) => (part.type === "text" ? [part.text.trim()] : []))
+		.filter((text) => text !== "")
+		.join("\n");
 }
 
 type Block =

@@ -1,7 +1,7 @@
 /**
  * Fetches the Live2D files the repo must not commit (ADR-0002):
  * - Cubism Core, which is proprietary.
- * - The official sample model (Hiyori) and a sample voice clip, which have their own license.
+ * - The official sample model (Hiyori), which has its own license.
  *
  * Runs on `bun install` (postinstall) and on `bun run live2d:fetch`. It does nothing when the
  * files for the pinned SDK are already in place. The paths it writes are what the app loads:
@@ -30,10 +30,6 @@ const EXTRACTS = [
 	},
 	{ from: `${SDK}/Core/LICENSE.md`, to: "cubism-core/LICENSE.md" },
 	{ from: `${SDK}/Samples/Resources/Hiyori/`, to: "models/hiyori/" },
-	{
-		from: `${SDK}/Samples/Resources/Haru/sounds/haru_Info_14.wav`,
-		to: "samples/voice.wav",
-	},
 ];
 
 function destinationOf(entry: string): string | undefined {

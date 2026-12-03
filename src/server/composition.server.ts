@@ -1,11 +1,13 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createDb } from "#/db";
 import { type Backend, createBackend } from "./backend";
-import { readServerEnv } from "./server-env";
+import { readEnv, readServerEnv } from "./server-env";
+import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
+import type { TextToSpeech } from "./speech/text-to-speech";
 
 /**
- * Composition root: the only place that reads env and builds the real model, database,
- * randomness and clock.
+ * Composition root: the only place that reads env and builds the real model, speech services,
+ * database, randomness and clock.
  * Built on first use and kept on `globalThis` so dev hot reloads don't reopen the database.
  */
 const globalForBackend = globalThis as { annaBackend?: Backend };
@@ -24,8 +26,46 @@ function buildBackend(): Backend {
 	});
 	return createBackend({
 		model: llm.chatModel(env.LLM_MODEL),
+		tts: buildTextToSpeech(env.TTS_PROVIDER),
 		db: createDb(env.DATABASE_URL),
 		random: Math.random,
 		now: () => new Date(),
 	});
+}
+
+/** A speech service adapter: the env vars it needs, and how to build it from them. */
+interface Provider<Service> {
+	env: readonly string[];
+	create(env: Record<string, string>): Service;
+}
+
+function provider<const Key extends string, Service>(
+	env: readonly Key[],
+	create: (env: Record<Key, string>) => Service,
+): Provider<Service> {
+	return { env, create: create as Provider<Service>["create"] };
+}
+
+/** Every TTS adapter, by its `TTS_PROVIDER` name. A new service only needs an entry here. */
+const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
+	elevenlabs: provider(
+		["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "ELEVENLABS_TTS_MODEL"],
+		(env) =>
+			createElevenLabsTextToSpeech({
+				apiKey: env.ELEVENLABS_API_KEY,
+				voiceId: env.ELEVENLABS_VOICE_ID,
+				modelId: env.ELEVENLABS_TTS_MODEL,
+				fetch: globalThis.fetch,
+			}),
+	),
+};
+
+function buildTextToSpeech(name: string): TextToSpeech {
+	const tts = TTS_PROVIDERS[name];
+	if (!tts) {
+		throw new Error(
+			`TTS_PROVIDER không hỗ trợ "${name}". Chọn một trong: ${Object.keys(TTS_PROVIDERS).join(", ")}.`,
+		);
+	}
+	return tts.create(readEnv(process.env, tts.env));
 }
