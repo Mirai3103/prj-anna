@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+function readEnvExampleKeys(): Map<string, string> {
+	const text = readFileSync(
+		new URL("../.env.example", import.meta.url),
+		"utf8",
+	);
+	const entries = text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line !== "" && !line.startsWith("#"))
+		.map((line) => {
+			const eq = line.indexOf("=");
+			return [line.slice(0, eq), line.slice(eq + 1)] as const;
+		});
+	return new Map(entries);
+}
+
+describe(".env.example", () => {
+	it("liệt kê đủ các biến cấu hình mà spec yêu cầu", () => {
+		const keys = readEnvExampleKeys();
+
+		expect([...keys.keys()]).toEqual(
+			expect.arrayContaining([
+				"LLM_BASE_URL",
+				"LLM_API_KEY",
+				"LLM_MODEL",
+				"STT_PROVIDER",
+				"TTS_PROVIDER",
+				"ELEVENLABS_API_KEY",
+				"ELEVENLABS_VOICE_ID",
+				"ELEVENLABS_TTS_MODEL",
+				"DATABASE_URL",
+			]),
+		);
+	});
+
+	it("không chứa giá trị bí mật nào", () => {
+		const keys = readEnvExampleKeys();
+
+		expect(keys.get("LLM_API_KEY")).toBe("");
+		expect(keys.get("ELEVENLABS_API_KEY")).toBe("");
+	});
+});

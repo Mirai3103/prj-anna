@@ -1,0 +1,117 @@
+@import "@fontsource-variable/nunito";
+/* Scan only src/: references/ holds third-party repos that must never reach the CSS build. */
+@import "tailwindcss" source(".");
+
+/*
+ * Design tokens ported from airi (references/airi/DESIGN.md, references/airi/uno.config.ts). See ADR-0001.
+ *
+ * Colours: airi's Chromatic palette (@proj-airi/unocss-preset-chromatic, model v2) baked at its default hue
+ * 220.44 for `primary` and hue + 180 for `complementary`. We pin one hue and light mode only, so the shades are
+ * plain values instead of airi's runtime `--chromatic-hue` maths. To change the hue, re-run `fittedOklch(shade, hue)`
+ * from @proj-airi/chromatic for every shade. `neutral` is Tailwind's own neutral scale, as in airi.
+ *
+ * Radii and the type scale reuse Tailwind defaults, which match airi's presetWind3 values
+ * (rounded-lg = 0.5rem, rounded-xl = 0.75rem, text-xs/sm/base).
+ */
+@theme {
+	/*
+	 * airi's `cute` family (Nunito first). airi's default `sans` is DM Sans, which has no Vietnamese subset,
+	 * so all-Vietnamese UI text would fall back glyph by glyph. Nunito covers Vietnamese.
+	 */
+	--font-sans: "Nunito Variable", "Nunito", "Comfortaa Variable", "Comfortaa", "DM Sans", ui-sans-serif, system-ui,
+		sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--font-mono: "Maple Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+		monospace;
+
+	--color-primary-50: oklch(97.92% 0.017 209.42);
+	--color-primary-100: oklch(95.44% 0.0362 209.65);
+	--color-primary-200: oklch(91.36% 0.0702 209.59);
+	--color-primary-300: oklch(85.45% 0.1252 211.54);
+	--color-primary-400: oklch(77.45% 0.1438 215.27);
+	--color-primary-500: oklch(70.12% 0.1408 220.44);
+	--color-primary-600: oklch(60.56% 0.1279 225.7);
+	--color-primary-700: oklch(51.54% 0.1079 228.75);
+	--color-primary-800: oklch(44.46% 0.088 229.5);
+	--color-primary-900: oklch(39.39% 0.0719 230.08);
+	--color-primary-950: oklch(27.81% 0.0518 231.98);
+
+	--color-complementary-50: oklch(97.47% 0.0145 53.56);
+	--color-complementary-100: oklch(94.66% 0.0321 53.96);
+	--color-complementary-200: oklch(89.72% 0.062 53.41);
+	--color-complementary-300: oklch(82.53% 0.1155 51.22);
+	--color-complementary-400: oklch(73.3% 0.1934 46.84);
+	--color-complementary-500: oklch(67.19% 0.2251 40.44);
+	--color-complementary-600: oklch(60.68% 0.2428 34.32);
+	--color-complementary-700: oklch(52.82% 0.2241 29.79);
+	--color-complementary-800: oklch(46.08% 0.1851 28.31);
+	--color-complementary-900: oklch(40.73% 0.1486 27.8);
+	--color-complementary-950: oklch(27.64% 0.098 26.91);
+
+	/* airi's shared UnoCSS animations (fadeIn 200ms, slide*AndFade 400ms). */
+	--animate-fade-in: fade-in 200ms ease-in-out both;
+	--animate-slide-up-and-fade: slide-up-and-fade 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes slide-up-and-fade {
+		from {
+			opacity: 0;
+			transform: translateY(2px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+}
+
+/*
+ * Translucent surfaces for controls that float over the Stage (airi DESIGN.md, "Elevation & Depth").
+ * - surface-panel: a floating panel, from airi's ChatContainer.
+ * - surface-overlay: a compact control, from airi's OverlayButton.
+ * - surface-composer: the input inside a panel, from airi's ChatArea composer.
+ */
+@utility surface-panel {
+	background-color: --alpha(var(--color-primary-50) / 50%);
+	backdrop-filter: blur(var(--blur-md));
+}
+
+@utility surface-overlay {
+	background-color: --alpha(var(--color-neutral-50) / 80%);
+	backdrop-filter: blur(var(--blur-md));
+}
+
+@utility surface-composer {
+	background-color: --alpha(var(--color-primary-100) / 50%);
+	border-top: 2px solid --alpha(var(--color-primary-200) / 20%);
+	backdrop-filter: blur(var(--blur-md));
+}
+
+@layer base {
+	html,
+	body {
+		height: 100%;
+		margin: 0;
+		overscroll-behavior: none;
+	}
+
+	html {
+		color-scheme: light;
+		background-color: white;
+		color: var(--color-neutral-900);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	/* Disable double-tap zoom on touch devices, as airi's stage-web does. */
+	* {
+		touch-action: manipulation;
+	}
+}
