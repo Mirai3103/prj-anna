@@ -1,6 +1,6 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-/** Cuộc trò chuyện. `title` stays null until the first user message (titles come in a later ticket). */
+/** Cuộc trò chuyện. `title` stays null until the player's first message, which names it. */
 export const conversations = sqliteTable("conversations", {
 	id: text("id").primaryKey(),
 	title: text("title"),

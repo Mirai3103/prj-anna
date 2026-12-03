@@ -23,8 +23,22 @@ function setupWithModel(
 	model: MockLanguageModelV4,
 	random: () => number = Math.random,
 ) {
-	const backend = createBackend({ model, db: createDb(":memory:"), random });
+	const backend = createBackend({
+		model,
+		db: createDb(":memory:"),
+		random,
+		now: tickingClock(),
+	});
 	return { backend, model };
+}
+
+/** A clock that moves forward one second on every reading, so saves never share a timestamp. */
+function tickingClock() {
+	let time = Date.UTC(2026, 0, 1);
+	return () => {
+		time += 1000;
+		return new Date(time);
+	};
 }
 
 /** A random source that returns `values` in turn. */
@@ -106,6 +120,76 @@ describe("Cuộc trò chuyện", () => {
 		const { backend } = setup();
 
 		expect(await backend.getConversation("khong-co")).toBeNull();
+	});
+});
+
+describe("listConversations", () => {
+	it("cuộc được cập nhật gần nhất lên đầu", async () => {
+		const { backend } = setup("Chào bạn!");
+		const first = await backend.createConversation();
+		const second = await backend.createConversation();
+		const third = await backend.createConversation();
+
+		await readAll(
+			await backend.sendMessage(first.id, { id: "u1", text: "Chào Anna" }),
+		);
+
+		const list = await backend.listConversations();
+		expect(list.map((c) => c.id)).toEqual([first.id, third.id, second.id]);
+	});
+});
+
+describe("tiêu đề Cuộc trò chuyện", () => {
+	it("chưa có tin nào thì chưa có tiêu đề", async () => {
+		const { backend } = setup();
+		await backend.createConversation();
+
+		const [conversation] = await backend.listConversations();
+		expect(conversation?.title).toBeNull();
+	});
+
+	it("lấy từ tin đầu tiên của người chơi", async () => {
+		const { backend } = setup("Chào bạn!");
+		const { id } = await backend.createConversation();
+
+		await readAll(
+			await backend.sendMessage(id, { id: "u1", text: "Chào Anna" }),
+		);
+
+		const [conversation] = await backend.listConversations();
+		expect(conversation?.title).toBe("Chào Anna");
+	});
+
+	it("tin dài thì cắt ngắn trong 50 ký tự, gộp xuống dòng thành khoảng trắng", async () => {
+		const { backend } = setup("Ừ!");
+		const { id } = await backend.createConversation();
+
+		await readAll(
+			await backend.sendMessage(id, {
+				id: "u1",
+				text: "Anna ơi,\nhôm nay mình muốn chơi Cờ Tỷ Phú với cả nhà, bạn làm quản trò nhé",
+			}),
+		);
+
+		const [conversation] = await backend.listConversations();
+		expect(conversation?.title).toBe(
+			"Anna ơi, hôm nay mình muốn chơi Cờ Tỷ Phú với cả…",
+		);
+	});
+
+	it("tin thứ hai không đổi tiêu đề", async () => {
+		const { backend } = setup("Chào bạn!", "Có chứ!");
+		const { id } = await backend.createConversation();
+
+		await readAll(
+			await backend.sendMessage(id, { id: "u1", text: "Chào Anna" }),
+		);
+		await readAll(
+			await backend.sendMessage(id, { id: "u2", text: "Chơi cờ không?" }),
+		);
+
+		const [conversation] = await backend.listConversations();
+		expect(conversation?.title).toBe("Chào Anna");
 	});
 });
 

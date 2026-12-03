@@ -10,12 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as StageRouteImport } from './routes/_stage'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
-import { Route as CConversationIdRouteImport } from './routes/c.$conversationId'
+import { Route as StageCConversationIdRouteImport } from './routes/_stage.c.$conversationId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StageRoute = StageRouteImport.update({
+  id: '/_stage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -23,40 +28,41 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CConversationIdRoute = CConversationIdRouteImport.update({
+const StageCConversationIdRoute = StageCConversationIdRouteImport.update({
   id: '/c/$conversationId',
   path: '/c/$conversationId',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => StageRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
-  '/c/$conversationId': typeof CConversationIdRoute
+  '/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
-  '/c/$conversationId': typeof CConversationIdRoute
+  '/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_stage': typeof StageRouteWithChildren
   '/api/chat': typeof ApiChatRoute
-  '/c/$conversationId': typeof CConversationIdRoute
+  '/_stage/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths: '/' | '/api/chat' | '/c/$conversationId'
   fileRoutesByTo: FileRoutesByTo
   to: '/' | '/api/chat' | '/c/$conversationId'
-  id: '__root__' | '/' | '/api/chat' | '/c/$conversationId'
+  id: '__root__' | '/' | '/_stage' | '/api/chat' | '/_stage/c/$conversationId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  StageRoute: typeof StageRouteWithChildren
   ApiChatRoute: typeof ApiChatRoute
-  CConversationIdRoute: typeof CConversationIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,6 +74,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_stage': {
+      id: '/_stage'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof StageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -75,20 +88,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/c/$conversationId': {
-      id: '/c/$conversationId'
+    '/_stage/c/$conversationId': {
+      id: '/_stage/c/$conversationId'
       path: '/c/$conversationId'
       fullPath: '/c/$conversationId'
-      preLoaderRoute: typeof CConversationIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof StageCConversationIdRouteImport
+      parentRoute: typeof StageRoute
     }
   }
 }
 
+interface StageRouteChildren {
+  StageCConversationIdRoute: typeof StageCConversationIdRoute
+}
+
+const StageRouteChildren: StageRouteChildren = {
+  StageCConversationIdRoute: StageCConversationIdRoute,
+}
+
+const StageRouteWithChildren = StageRoute._addFileChildren(StageRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  StageRoute: StageRouteWithChildren,
   ApiChatRoute: ApiChatRoute,
-  CConversationIdRoute: CConversationIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,17 +1,50 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { ChatIcon, PlusIcon, SidebarIcon } from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
+import type { ConversationSummary } from "#/server/backend";
+import { createConversationFn } from "#/server/conversations.functions";
+
+/** Shown for a Conversation that has no title yet, before the player's first message. */
+const UNTITLED = "Cuộc trò chuyện mới";
+
+interface ConversationSidebarProps {
+	/** Saved Conversations, in the order to show them. */
+	conversations: Pick<ConversationSummary, "id" | "title">[];
+	className?: string;
+}
 
 /**
- * Floating list of saved Conversations, on the left of the Stage.
- * Placeholder: listing, creating and collapsing come with the persistence ticket.
+ * Floating list of saved Conversations, on the left of the Stage. The open one is highlighted.
+ * Collapses to a single button so the Stage gets the room. Fills the height of a flex column.
  */
-export function ConversationSidebar({ className }: { className?: string }) {
+export function ConversationSidebar({
+	conversations,
+	className,
+}: ConversationSidebarProps) {
+	const [collapsed, setCollapsed] = useState(false);
+
+	if (collapsed) {
+		return (
+			<Button
+				variant="ghost"
+				shape="circle"
+				aria-label="Mở sidebar Cuộc trò chuyện"
+				aria-expanded={false}
+				onClick={() => setCollapsed(false)}
+				className={cx("surface-overlay animate-fade-in", className)}
+			>
+				<SidebarIcon className="size-5" />
+			</Button>
+		);
+	}
+
 	return (
 		<aside
 			aria-label="Cuộc trò chuyện"
 			className={cx(
-				"surface-panel flex animate-slide-up-and-fade flex-col gap-3 rounded-xl p-2",
+				"surface-panel flex min-h-0 w-64 flex-1 animate-slide-up-and-fade flex-col gap-3 rounded-xl p-2",
 				className,
 			)}
 		>
@@ -24,21 +57,81 @@ export function ConversationSidebar({ className }: { className?: string }) {
 					shape="circle"
 					size="sm"
 					aria-label="Thu gọn sidebar"
-					disabled
+					aria-expanded={true}
+					onClick={() => setCollapsed(true)}
 				>
 					<SidebarIcon className="size-4" />
 				</Button>
 			</header>
 
-			<Button variant="primary" className="w-full" disabled>
-				<PlusIcon className="size-4" />
-				Cuộc trò chuyện mới
-			</Button>
+			<NewConversationButton />
 
-			<div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-white/40 px-4 py-8 text-center">
-				<ChatIcon className="size-6 text-primary-400" />
-				<p className="text-xs text-neutral-500">Chưa có cuộc trò chuyện nào.</p>
-			</div>
+			{conversations.length === 0 ? (
+				<div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-white/40 px-4 py-8 text-center">
+					<ChatIcon className="size-6 text-primary-400" />
+					<p className="text-xs text-neutral-500">
+						Chưa có cuộc trò chuyện nào.
+					</p>
+				</div>
+			) : (
+				<nav className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+					<ul className="flex flex-col gap-0.5">
+						{conversations.map((conversation) => (
+							<li key={conversation.id}>
+								<Link
+									to="/c/$conversationId"
+									params={{ conversationId: conversation.id }}
+									title={conversation.title ?? UNTITLED}
+									className="block truncate rounded-lg px-3 py-2 text-sm transition-colors"
+									activeProps={{
+										className:
+											"bg-primary-500/15 font-semibold text-primary-800",
+									}}
+									inactiveProps={{
+										className:
+											"text-neutral-700 hover:bg-primary-500/10 hover:text-primary-700",
+									}}
+								>
+									{conversation.title ?? (
+										<span className="italic text-neutral-500">{UNTITLED}</span>
+									)}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</nav>
+			)}
 		</aside>
+	);
+}
+
+/** Creates an empty Conversation and opens it. */
+function NewConversationButton() {
+	const navigate = useNavigate();
+	const [creating, setCreating] = useState(false);
+
+	async function create() {
+		setCreating(true);
+		try {
+			const { id } = await createConversationFn();
+			await navigate({
+				to: "/c/$conversationId",
+				params: { conversationId: id },
+			});
+		} finally {
+			setCreating(false);
+		}
+	}
+
+	return (
+		<Button
+			variant="primary"
+			className="w-full"
+			disabled={creating}
+			onClick={create}
+		>
+			<PlusIcon className="size-4" />
+			Cuộc trò chuyện mới
+		</Button>
 	);
 }

@@ -16,6 +16,11 @@ interface ChatPanelProps {
 	conversationId: string;
 	/** Messages already saved in the Conversation, shown before anything new. */
 	initialMessages: AnnaUIMessage[];
+	/**
+	 * Called when the saved Conversation has changed: once the reply starts (the player's message,
+	 * and with it the title, is saved by then) and once the turn ends.
+	 */
+	onConversationChange: () => void;
 	className?: string;
 }
 
@@ -26,6 +31,7 @@ interface ChatPanelProps {
 export function ChatPanel({
 	conversationId,
 	initialMessages,
+	onConversationChange,
 	className,
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
@@ -39,7 +45,13 @@ export function ChatPanel({
 				body: { id, message: messages.at(-1) },
 			}),
 		}),
+		onFinish: () => onConversationChange(),
 	});
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: notify once per reply, not per callback identity.
+	useEffect(() => {
+		if (status === "streaming") onConversationChange();
+	}, [status]);
 
 	const isReplying = status === "submitted" || status === "streaming";
 	const canSend = !isReplying && input.trim() !== "";

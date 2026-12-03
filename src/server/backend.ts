@@ -6,7 +6,7 @@ import {
 	toUIMessageStream,
 	type UIMessageChunk,
 } from "ai";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { anna } from "#/character/anna";
 import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
@@ -17,10 +17,15 @@ export interface BackendDeps {
 	db: Db;
 	/** Randomness for tools such as `roll_dice`, in [0, 1) like `Math.random`. */
 	random: () => number;
+	/** The current time, stamped on saved Conversations and messages. */
+	now: () => Date;
 }
 
 /** Most model calls in one turn: tool calls plus the final answer. Stops a model that never stops calling tools. */
 export const MAX_STEPS_PER_TURN = 5;
+
+/** Longest Conversation title, in characters, ellipsis included. */
+const MAX_TITLE_LENGTH = 50;
 
 export type ConversationSummary = typeof conversations.$inferSelect;
 
@@ -46,7 +51,7 @@ export class ConversationNotFoundError extends Error {
  * Backend: all server-side logic. Routes and server functions are thin shells around it; the
  * composition root builds it with the real model and database.
  */
-export function createBackend({ model, db, random }: BackendDeps) {
+export function createBackend({ model, db, random, now }: BackendDeps) {
 	const tools = createAnnaTools({ random });
 
 	async function getConversation(id: string): Promise<Conversation | null> {
@@ -73,7 +78,7 @@ export function createBackend({ model, db, random }: BackendDeps) {
 	}
 
 	async function saveMessage(conversationId: string, message: AnnaUIMessage) {
-		const now = new Date();
+		const savedAt = now();
 		await db
 			.insert(messages)
 			.values({
@@ -81,26 +86,44 @@ export function createBackend({ model, db, random }: BackendDeps) {
 				conversationId,
 				role: message.role,
 				parts: message.parts,
-				createdAt: now,
+				createdAt: savedAt,
 			})
 			// Resending after a failed reply reuses the client's message id: keep the first copy.
 			.onConflictDoNothing();
 		await db
 			.update(conversations)
-			.set({ updatedAt: now })
+			.set({ updatedAt: savedAt })
 			.where(eq(conversations.id, conversationId));
+	}
+
+	/** The player's first message names the Conversation; later ones never rename it. */
+	async function nameIfUntitled(conversationId: string, text: string) {
+		await db
+			.update(conversations)
+			.set({ title: titleFrom(text) })
+			.where(
+				and(eq(conversations.id, conversationId), isNull(conversations.title)),
+			);
 	}
 
 	return {
 		getConversation,
 
+		/** Every Conversation without its messages, the most recently updated first. */
+		listConversations(): Promise<ConversationSummary[]> {
+			return db
+				.select()
+				.from(conversations)
+				.orderBy(desc(conversations.updatedAt), desc(sql`rowid`));
+		},
+
 		async createConversation(): Promise<ConversationSummary> {
-			const now = new Date();
+			const createdAt = now();
 			const conversation = {
 				id: crypto.randomUUID(),
 				title: null,
-				createdAt: now,
-				updatedAt: now,
+				createdAt,
+				updatedAt: createdAt,
 			};
 			await db.insert(conversations).values(conversation);
 			return conversation;
@@ -123,6 +146,7 @@ export function createBackend({ model, db, random }: BackendDeps) {
 				role: "user",
 				parts: [{ type: "text", text: message.text }],
 			});
+			await nameIfUntitled(conversationId, message.text);
 			const history = (await getConversation(conversationId))?.messages ?? [];
 
 			const result = streamText({
@@ -158,3 +182,16 @@ export function createBackend({ model, db, random }: BackendDeps) {
 }
 
 export type Backend = ReturnType<typeof createBackend>;
+
+/**
+ * The message on one line, cut to `MAX_TITLE_LENGTH` with an ellipsis. Counts code points of the
+ * NFC form, so a cut never splits a Vietnamese letter from its tone mark.
+ */
+function titleFrom(text: string): string {
+	const chars = [...text.normalize("NFC").replace(/\s+/g, " ").trim()];
+	if (chars.length <= MAX_TITLE_LENGTH) return chars.join("");
+	return `${chars
+		.slice(0, MAX_TITLE_LENGTH - 1)
+		.join("")
+		.trimEnd()}…`;
+}

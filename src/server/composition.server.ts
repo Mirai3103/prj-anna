@@ -4,8 +4,8 @@ import { type Backend, createBackend } from "./backend";
 import { readServerEnv } from "./server-env";
 
 /**
- * Composition root: the only place that reads env and builds the real model, database and
- * randomness.
+ * Composition root: the only place that reads env and builds the real model, database,
+ * randomness and clock.
  * Built on first use and kept on `globalThis` so dev hot reloads don't reopen the database.
  */
 const globalForBackend = globalThis as { annaBackend?: Backend };
@@ -26,5 +26,6 @@ function buildBackend(): Backend {
 		model: llm.chatModel(env.LLM_MODEL),
 		db: createDb(env.DATABASE_URL),
 		random: Math.random,
+		now: () => new Date(),
 	});
 }

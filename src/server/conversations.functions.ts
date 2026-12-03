@@ -2,7 +2,12 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getBackend } from "./composition.server";
 
-/** Starts an empty Conversation. A thin RPC shell over the Backend, for route loaders. */
+/** Every Conversation without its messages, the most recently updated first. */
+export const listConversationsFn = createServerFn({ method: "GET" }).handler(
+	() => getBackend().listConversations(),
+);
+
+/** Starts an empty Conversation. A thin RPC shell over the Backend. */
 export const createConversationFn = createServerFn({ method: "POST" }).handler(
 	async () => {
 		const conversation = await getBackend().createConversation();
