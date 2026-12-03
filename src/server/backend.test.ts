@@ -4,7 +4,11 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { anna } from "#/character/anna";
 import { createDb } from "#/db";
-import { ConversationNotFoundError, createBackend } from "./backend";
+import {
+	ConversationNotFoundError,
+	createBackend,
+	MAX_STEPS_PER_TURN,
+} from "./backend";
 
 /** A Backend on a fresh in-memory database, with a model that streams `replies` in turn. */
 function setup(...replies: string[]) {
@@ -15,10 +19,34 @@ function setup(...replies: string[]) {
 	);
 }
 
-function setupWithModel(model: MockLanguageModelV4) {
-	const backend = createBackend({ model, db: createDb(":memory:") });
+function setupWithModel(
+	model: MockLanguageModelV4,
+	random: () => number = Math.random,
+) {
+	const backend = createBackend({ model, db: createDb(":memory:"), random });
 	return { backend, model };
 }
+
+/** A random source that returns `values` in turn. */
+function sequence(...values: number[]) {
+	let next = 0;
+	return () => {
+		const value = values[next++];
+		if (value === undefined) throw new Error("random source ran out");
+		return value;
+	};
+}
+
+/** Token usage for every mock model response; the tests never look at it. */
+const mockUsage = {
+	inputTokens: {
+		total: 1,
+		noCache: 1,
+		cacheRead: undefined,
+		cacheWrite: undefined,
+	},
+	outputTokens: { total: 1, text: 1, reasoning: undefined },
+};
 
 /** A model response that streams `text` in two chunks. */
 function textStream(text: string) {
@@ -32,15 +60,21 @@ function textStream(text: string) {
 			{
 				type: "finish",
 				finishReason: { unified: "stop", raw: "stop" },
-				usage: {
-					inputTokens: {
-						total: 1,
-						noCache: 1,
-						cacheRead: undefined,
-						cacheWrite: undefined,
-					},
-					outputTokens: { total: 1, text: 1, reasoning: undefined },
-				},
+				usage: mockUsage,
+			},
+		],
+	});
+}
+
+/** A model response that only calls `roll_dice`. */
+function rollDiceCall(toolCallId: string) {
+	return simulateReadableStream<LanguageModelV4StreamPart>({
+		chunks: [
+			{ type: "tool-call", toolCallId, toolName: "roll_dice", input: "{}" },
+			{
+				type: "finish",
+				finishReason: { unified: "tool-calls", raw: "tool_calls" },
+				usage: mockUsage,
 			},
 		],
 	});
@@ -183,5 +217,105 @@ describe("sendMessage", () => {
 		await expect(
 			backend.sendMessage("khong-co", { id: "u1", text: "Chào" }),
 		).rejects.toThrow(ConversationNotFoundError);
+	});
+});
+
+describe("roll_dice", () => {
+	it("model gọi roll_dice thì tool đổ 2 viên bằng nguồn ngẫu nhiên inject, kết quả được lưu", async () => {
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{ stream: rollDiceCall("c1") },
+				{ stream: textStream("Ra 1 với 6, tổng 7 nha!") },
+			],
+		});
+		// 0 → mặt 1, 0.99 → mặt 6.
+		const { backend } = setupWithModel(model, sequence(0, 0.99));
+		const { id } = await backend.createConversation();
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, { id: "u1", text: "Đổ xúc xắc giùm" }),
+		);
+
+		expect(chunks).toContainEqual(
+			expect.objectContaining({
+				type: "tool-output-available",
+				toolCallId: "c1",
+				output: { dice: [1, 6], total: 7 },
+			}),
+		);
+
+		const reply = (await backend.getConversation(id))?.messages[1];
+		expect(reply?.role).toBe("assistant");
+		expect(reply?.parts).toContainEqual(
+			expect.objectContaining({
+				type: "tool-roll_dice",
+				toolCallId: "c1",
+				state: "output-available",
+				output: { dice: [1, 6], total: 7 },
+			}),
+		);
+		expect(reply && textOf(reply)).toBe("Ra 1 với 6, tổng 7 nha!");
+	});
+
+	it("lượt sau model vẫn thấy lần đổ cũ trong lịch sử", async () => {
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{ stream: rollDiceCall("c1") },
+				{ stream: textStream("Ra 3 với 4, tổng 7!") },
+				{ stream: textStream("Lúc nãy bạn được 7.") },
+			],
+		});
+		// 0.4 → mặt 3, 0.5 → mặt 4.
+		const { backend } = setupWithModel(model, sequence(0.4, 0.5));
+		const { id } = await backend.createConversation();
+
+		await readAll(
+			await backend.sendMessage(id, { id: "u1", text: "Đổ xúc xắc giùm" }),
+		);
+		await readAll(
+			await backend.sendMessage(id, {
+				id: "u2",
+				text: "Lúc nãy tôi đổ được mấy?",
+			}),
+		);
+
+		const prompt = model.doStreamCalls[2]?.prompt ?? [];
+		const parts: unknown[] = prompt.flatMap((message) =>
+			typeof message.content === "string" ? [] : [...message.content],
+		);
+		expect(parts).toContainEqual(
+			expect.objectContaining({
+				type: "tool-call",
+				toolCallId: "c1",
+				toolName: "roll_dice",
+			}),
+		);
+		expect(parts).toContainEqual(
+			expect.objectContaining({
+				type: "tool-result",
+				toolCallId: "c1",
+				output: { type: "json", value: { dice: [3, 4], total: 7 } },
+			}),
+		);
+	});
+
+	it("model cứ gọi tool mãi thì lượt dừng ở giới hạn bước và vẫn lưu", async () => {
+		let call = 0;
+		const model = new MockLanguageModelV4({
+			doStream: async () => ({ stream: rollDiceCall(`c${++call}`) }),
+		});
+		const { backend } = setupWithModel(model);
+		const { id } = await backend.createConversation();
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, { id: "u1", text: "Đổ xúc xắc giùm" }),
+		);
+
+		expect(model.doStreamCalls).toHaveLength(MAX_STEPS_PER_TURN);
+		expect(chunks.at(-1)?.type).toBe("finish");
+		const reply = (await backend.getConversation(id))?.messages[1];
+		expect(
+			reply?.parts.filter((part) => part.type === "tool-roll_dice"),
+		).toHaveLength(MAX_STEPS_PER_TURN);
 	});
 });

@@ -1,26 +1,32 @@
 import {
 	convertToModelMessages,
+	isStepCount,
 	type LanguageModel,
 	streamText,
 	toUIMessageStream,
-	type UIMessage,
 	type UIMessageChunk,
 } from "ai";
 import { asc, eq, sql } from "drizzle-orm";
 import { anna } from "#/character/anna";
 import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
+import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
 
 export interface BackendDeps {
 	model: LanguageModel;
 	db: Db;
+	/** Randomness for tools such as `roll_dice`, in [0, 1) like `Math.random`. */
+	random: () => number;
 }
+
+/** Most model calls in one turn: tool calls plus the final answer. Stops a model that never stops calling tools. */
+export const MAX_STEPS_PER_TURN = 5;
 
 export type ConversationSummary = typeof conversations.$inferSelect;
 
 export interface Conversation extends ConversationSummary {
-	/** Every message, oldest first, as AI SDK UI messages with all their parts. */
-	messages: UIMessage[];
+	/** Every message, oldest first, as AI SDK UI messages with all their parts (text, tool calls…). */
+	messages: AnnaUIMessage[];
 }
 
 /** What the player typed. `id` is the client's message id, reused when a failed reply is resent. */
@@ -40,7 +46,9 @@ export class ConversationNotFoundError extends Error {
  * Backend: all server-side logic. Routes and server functions are thin shells around it; the
  * composition root builds it with the real model and database.
  */
-export function createBackend({ model, db }: BackendDeps) {
+export function createBackend({ model, db, random }: BackendDeps) {
+	const tools = createAnnaTools({ random });
+
 	async function getConversation(id: string): Promise<Conversation | null> {
 		const conversation = await db.query.conversations.findFirst({
 			where: eq(conversations.id, id),
@@ -59,12 +67,12 @@ export function createBackend({ model, db }: BackendDeps) {
 			messages: rows.map((row) => ({
 				id: row.id,
 				role: row.role,
-				parts: row.parts as UIMessage["parts"],
+				parts: row.parts as AnnaUIMessage["parts"],
 			})),
 		};
 	}
 
-	async function saveMessage(conversationId: string, message: UIMessage) {
+	async function saveMessage(conversationId: string, message: AnnaUIMessage) {
 		const now = new Date();
 		await db
 			.insert(messages)
@@ -120,7 +128,9 @@ export function createBackend({ model, db }: BackendDeps) {
 			const result = streamText({
 				model,
 				system: anna.persona,
-				messages: await convertToModelMessages(history),
+				messages: await convertToModelMessages(history, { tools }),
+				tools,
+				stopWhen: isStepCount(MAX_STEPS_PER_TURN),
 				// No silent retries: the player decides whether to resend (spec).
 				maxRetries: 0,
 				onError: ({ error }) => console.error("LLM call failed:", error),

@@ -15,6 +15,11 @@ Cách bạn trò chuyện:
 - Trả lời ngắn gọn, thường chỉ một đến ba câu, vì câu trả lời của bạn sẽ được đọc to lên.
 - Tuyệt đối không dùng markdown: không in đậm, không tiêu đề, không gạch đầu dòng, không bảng, không khối code, không emoji.
 - Nhớ và dùng lại những gì mọi người đã nói trước đó trong cuộc trò chuyện.
-- Nếu không biết thì nói thật là không biết, đừng bịa.`,
+- Nếu không biết thì nói thật là không biết, đừng bịa.
+
+Công cụ của bạn:
+- Khi có người nhờ đổ xúc xắc, luôn gọi công cụ roll_dice để đổ thật, không bao giờ tự nghĩ ra số. Mỗi lần nhờ là một lần gọi.
+- Sau khi có kết quả, nói lại cho mọi người biết từng viên và tổng, đúng y như kết quả công cụ trả về.
+- Nếu có người hỏi lại lần đổ trước, trả lời theo kết quả đã có trong cuộc trò chuyện.`,
 	live2dModelUrl: "/live2d/models/hiyori/Hiyori.model3.json",
 };

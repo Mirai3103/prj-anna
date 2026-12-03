@@ -1,5 +1,5 @@
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import { DefaultChatTransport } from "ai";
 import {
 	type KeyboardEvent,
 	type ReactNode,
@@ -10,11 +10,12 @@ import {
 import { Button } from "#/components/ui/button";
 import { MicIcon, SendIcon } from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
+import type { AnnaUIMessage, DiceRoll } from "#/server/anna-tools";
 
 interface ChatPanelProps {
 	conversationId: string;
 	/** Messages already saved in the Conversation, shown before anything new. */
-	initialMessages: UIMessage[];
+	initialMessages: AnnaUIMessage[];
 	className?: string;
 }
 
@@ -28,7 +29,7 @@ export function ChatPanel({
 	className,
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
-	const { messages, sendMessage, regenerate, status } = useChat({
+	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
 		id: conversationId,
 		messages: initialMessages,
 		transport: new DefaultChatTransport({
@@ -67,7 +68,9 @@ export function ChatPanel({
 		scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
 	}, [messages, status]);
 
-	const visibleMessages = messages.filter((message) => textOf(message) !== "");
+	const visibleMessages = messages
+		.map((message) => ({ message, blocks: blocksOf(message) }))
+		.filter(({ blocks }) => blocks.length > 0);
 	// A reply cut off by an LLM error is never saved; show it as failed until it is resent.
 	const lastMessage = messages.at(-1);
 	const failedReplyId =
@@ -98,15 +101,19 @@ export function ChatPanel({
 					</p>
 				)}
 
-				{visibleMessages.map((message) => (
-					<MessageBubble
-						key={message.id}
-						from={message.role}
-						failed={message.id === failedReplyId}
-					>
-						{textOf(message)}
-					</MessageBubble>
-				))}
+				{visibleMessages.map(({ message, blocks }) => {
+					const failed = message.id === failedReplyId;
+					return blocks.map((block) => {
+						const key = `${message.id}-${block.key}`;
+						return block.kind === "text" ? (
+							<MessageBubble key={key} from={message.role} failed={failed}>
+								{block.text}
+							</MessageBubble>
+						) : (
+							<DiceCard key={key} roll={block.roll} failed={failed} />
+						);
+					});
+				})}
 
 				{status === "submitted" && (
 					<MessageBubble from="assistant">
@@ -183,7 +190,7 @@ function MessageBubble({
 	failed = false,
 	children,
 }: {
-	from: UIMessage["role"];
+	from: AnnaUIMessage["role"];
 	/** The reply broke off with an error and was not saved. */
 	failed?: boolean;
 	children: ReactNode;
@@ -205,8 +212,59 @@ function MessageBubble({
 	);
 }
 
-function textOf(message: UIMessage) {
-	return message.parts
-		.map((part) => (part.type === "text" ? part.text : ""))
-		.join("");
+/** A roll_dice call, shown as a small card between Anna's words. `roll` is null while it runs. */
+function DiceCard({
+	roll,
+	failed = false,
+}: {
+	roll: DiceRoll | null;
+	/** The reply this roll belongs to broke off and was not saved, so the roll is not kept either. */
+	failed?: boolean;
+}) {
+	return (
+		<div
+			aria-invalid={failed || undefined}
+			className={cx(
+				"animate-fade-in self-start rounded-lg border border-primary-200/70 bg-primary-50/80 px-3 py-1.5 text-sm font-semibold text-primary-800",
+				failed && "border-dashed border-complementary-300 opacity-60",
+			)}
+		>
+			{roll ? (
+				<>
+					🎲 Đổ xúc xắc: {roll.dice[0]} + {roll.dice[1]} = {roll.total}
+				</>
+			) : (
+				<span className="animate-pulse">🎲 Đang đổ xúc xắc…</span>
+			)}
+		</div>
+	);
+}
+
+type Block =
+	| { kind: "text"; key: string; text: string }
+	| { kind: "dice"; key: string; roll: DiceRoll | null };
+
+/**
+ * What to show for a message, in order: runs of text become one bubble, each roll_dice call becomes
+ * a card. Other parts (step boundaries, failed tool calls) show nothing.
+ */
+function blocksOf(message: AnnaUIMessage): Block[] {
+	const blocks: Block[] = [];
+	message.parts.forEach((part, index) => {
+		const last = blocks.at(-1);
+		if (part.type === "text") {
+			if (last?.kind === "text") last.text += part.text;
+			else blocks.push({ kind: "text", key: `t${index}`, text: part.text });
+		} else if (part.type === "tool-roll_dice") {
+			if (part.state === "output-available") {
+				blocks.push({ kind: "dice", key: part.toolCallId, roll: part.output });
+			} else if (
+				part.state === "input-streaming" ||
+				part.state === "input-available"
+			) {
+				blocks.push({ kind: "dice", key: part.toolCallId, roll: null });
+			}
+		}
+	});
+	return blocks.filter((block) => block.kind !== "text" || block.text !== "");
 }
