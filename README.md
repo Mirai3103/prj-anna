@@ -18,9 +18,19 @@ bun run dev            # http://localhost:3000
 | --- | --- |
 | `bun run dev` | Dev server |
 | `bun run build` | Build production (`.output/`) |
-| `bun run typecheck` | `tsc --noEmit` |
+| `bun run typecheck` | `tsc --noEmit` cho `src/` và `scripts/` |
+| `bun run live2d:fetch` | Tải lại Cubism Core + model mẫu vào `public/live2d/` (tự chạy khi `bun install`) |
 | `bun run test` | Vitest (chỉ `src/**/*.test.ts`) |
 | `bun run check` | Biome lint + format |
+
+## Live2D
+
+Sân khấu dùng `pixi-live2d-display` (entry `cubism4`) trên `@pixi/*` v6 (ADR-0002). Đừng nâng Pixi.
+
+- `bun install` tự chạy `scripts/fetch-live2d.ts` (postinstall): tải Cubism SDK for Web 5-r.3 (cache ở `.cache/`) rồi chép Cubism Core, model mẫu Hiyori và một file giọng mẫu vào `public/live2d/`. Cả hai thư mục bị git ignore. Chạy lại bằng tay: `bun run live2d:fetch`.
+- Bản patch airi dùng cho `pixi-live2d-display` nằm ở `patches/`, áp qua `patchedDependencies` của Bun (spec ghi `pnpm patch`, nhưng repo dùng Bun). Chỉ giữ phần `dist/` của patch gốc.
+- Đường dẫn model khai báo trong định nghĩa Nhân vật: `src/character/anna.ts`.
+- Lip-sync theo âm lượng: Sân khấu nhận một `VoiceLevelSource` bất kỳ (`src/components/stage/lip-sync.ts`). `playVoice()` trong `voice-playback.ts` phát audio qua Web Audio và trả về nguồn đó. Nút "Phát thử" dùng nó với file giọng mẫu.
 
 ## Giao diện
 

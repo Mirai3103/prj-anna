@@ -22,3 +22,7 @@ data/
 references/
 
 .claude/settings.local.json
+
+# Live2D: Cubism Core (proprietary) + model/voice mẫu, tải về lúc `bun install` (scripts/fetch-live2d.ts)
+public/live2d/
+.cache/

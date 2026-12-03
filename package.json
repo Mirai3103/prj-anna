@@ -9,7 +9,7 @@
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "biome format",
@@ -19,10 +19,25 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:pull": "drizzle-kit pull",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "postinstall": "bun scripts/fetch-live2d.ts",
+    "live2d:fetch": "bun scripts/fetch-live2d.ts"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.0",
+    "@pixi/app": "^6.5.10",
+    "@pixi/constants": "^6.5.10",
+    "@pixi/core": "^6.5.10",
+    "@pixi/display": "^6.5.10",
+    "@pixi/extensions": "^6.5.10",
+    "@pixi/interaction": "^6.5.10",
+    "@pixi/loaders": "^6.5.10",
+    "@pixi/math": "^6.5.10",
+    "@pixi/runner": "^6.5.10",
+    "@pixi/settings": "^6.5.10",
+    "@pixi/sprite": "^6.5.10",
+    "@pixi/ticker": "^6.5.10",
+    "@pixi/utils": "^6.5.10",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "0.10.15",
     "@tanstack/react-router": "1.170.46",
@@ -32,6 +47,7 @@
     "drizzle-kit": "^0.31.9",
     "drizzle-orm": "^0.45.1",
     "nitro": "3.0.260610-beta",
+    "pixi-live2d-display": "^0.4.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.1.18"
@@ -47,6 +63,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "dotenv": "^17.3.1",
+    "fflate": "^0.8.3",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^5.1.2"
@@ -60,5 +77,8 @@
     "better-sqlite3",
     "esbuild",
     "lightningcss"
-  ]
+  ],
+  "patchedDependencies": {
+    "pixi-live2d-display@0.4.0": "patches/pixi-live2d-display@0.4.0.patch"
+  }
 }

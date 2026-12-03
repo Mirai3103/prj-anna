@@ -1,25 +1,87 @@
+import { useEffect, useRef, useState } from "react";
+import type { Character } from "#/character/character";
 import { cx } from "#/lib/cx";
+import { loadCubismCore } from "./cubism-core";
+import { createMouthFollower, type VoiceLevelSource } from "./lip-sync";
+import type { Live2DRenderer } from "./live2d-renderer";
+
+interface StageProps {
+	character: Character;
+	/** The Character's voice while it speaks, `null` when silent. Its loudness moves the mouth. */
+	voice: VoiceLevelSource | null;
+	className?: string;
+}
 
 /**
  * Sân khấu: the full-screen area where the Character stands. Every other control floats over it.
- * Placeholder until the Live2D renderer lands (ADR-0002).
+ * Renders the Character's Live2D model with idle motions and volume-based lip-sync.
  */
-export function Stage({ className }: { className?: string }) {
+export function Stage({ character, voice, className }: StageProps) {
+	const hostRef = useRef<HTMLDivElement>(null);
+	const voiceRef = useRef(voice);
+	const [status, setStatus] = useState<"loading" | "ready" | "error">(
+		"loading",
+	);
+
+	useEffect(() => {
+		voiceRef.current = voice;
+	}, [voice]);
+
+	useEffect(() => {
+		const host = hostRef.current;
+		if (!host) return;
+
+		let cancelled = false;
+		let renderer: Live2DRenderer | undefined;
+		const mouth = createMouthFollower();
+
+		(async () => {
+			await loadCubismCore();
+			// Imported only now: pixi-live2d-display needs Cubism Core first, and Pixi needs a browser.
+			const { mountLive2DRenderer } = await import("./live2d-renderer");
+			if (cancelled) return;
+			const mounted = await mountLive2DRenderer(host, {
+				modelUrl: character.live2dModelUrl,
+				mouthOpen: (dtMs) =>
+					mouth.step(voiceRef.current?.readLevel() ?? 0, dtMs),
+			});
+			if (cancelled) {
+				mounted.destroy();
+				return;
+			}
+			renderer = mounted;
+			setStatus("ready");
+		})().catch((error: unknown) => {
+			if (cancelled) return;
+			console.error("Could not show the Character on the Stage:", error);
+			setStatus("error");
+		});
+
+		return () => {
+			cancelled = true;
+			renderer?.destroy();
+		};
+	}, [character.live2dModelUrl]);
+
 	return (
 		<section
 			aria-label="Sân khấu"
 			className={cx(
-				"flex items-center justify-center overflow-hidden",
+				"overflow-hidden",
 				"bg-[radial-gradient(60%_70%_at_50%_45%,var(--color-primary-50),white_70%),linear-gradient(160deg,var(--color-primary-100),var(--color-complementary-50))] bg-blend-multiply",
 				className,
 			)}
 		>
-			<div className="flex animate-fade-in flex-col items-center gap-3 text-center">
-				<div className="h-72 w-40 rounded-full bg-primary-200/40" />
-				<p className="text-sm font-medium text-primary-700/70">
-					Anna sẽ đứng ở đây
-				</p>
-			</div>
+			<div ref={hostRef} className="absolute inset-0" />
+			{status !== "ready" && (
+				<div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+					<p className="animate-fade-in text-sm font-medium text-primary-700/70">
+						{status === "loading"
+							? `${character.name} đang lên sân khấu…`
+							: `Không hiện được ${character.name}. Thử chạy lại bun install.`}
+					</p>
+				</div>
+			)}
 		</section>
 	);
 }

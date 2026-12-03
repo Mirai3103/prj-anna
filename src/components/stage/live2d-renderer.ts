@@ -1,0 +1,101 @@
+/*
+ * Pixi + Live2D renderer for the Sân khấu (ADR-0002: pixi-live2d-display on @pixi/* v6).
+ * Browser only. Import it dynamically, after `loadCubismCore()` resolves.
+ */
+import { Application } from "@pixi/app";
+import { extensions } from "@pixi/extensions";
+import { Ticker, TickerPlugin } from "@pixi/ticker";
+import { skipHello } from "@pixi/utils";
+import {
+	type Cubism4InternalModel,
+	Live2DModel,
+} from "pixi-live2d-display/cubism4";
+
+// https://guansss.github.io/pixi-live2d-display/#package-importing
+Live2DModel.registerTicker(Ticker);
+extensions.add(TickerPlugin);
+skipHello();
+
+/** Share of the Sân khấu the model can take, so it never touches the edges. */
+const FILL = 0.95;
+
+export interface Live2DRendererOptions {
+	modelUrl: string;
+	/** Called on every model update with the frame duration. Returns `ParamMouthOpenY` (0..1). */
+	mouthOpen: (dtMs: number) => number;
+}
+
+export interface Live2DRenderer {
+	destroy(): void;
+}
+
+/**
+ * Renders a Live2D model into `container`, plays its idle motions, keeps it fitted and centred
+ * as the container resizes, and drives its mouth from `mouthOpen`.
+ */
+export async function mountLive2DRenderer(
+	container: HTMLElement,
+	{ modelUrl, mouthOpen }: Live2DRendererOptions,
+): Promise<Live2DRenderer> {
+	const app = new Application({
+		width: container.clientWidth,
+		height: container.clientHeight,
+		backgroundAlpha: 0,
+		antialias: true,
+		autoDensity: true,
+		resolution: window.devicePixelRatio,
+	});
+	const canvas = app.view;
+	canvas.style.display = "block";
+	canvas.style.width = "100%";
+	canvas.style.height = "100%";
+	container.appendChild(canvas);
+
+	let observer: ResizeObserver | undefined;
+	const destroy = () => {
+		observer?.disconnect();
+		app.destroy(true, { children: true });
+	};
+
+	const model = await Live2DModel.from(modelUrl, { autoInteract: false }).catch(
+		(error: unknown) => {
+			destroy();
+			throw error;
+		},
+	);
+
+	// Size at scale 1, measured once: fitting only ever changes the scale.
+	const natural = { width: model.width, height: model.height };
+	model.anchor.set(0.5, 0.5);
+	app.stage.addChild(model);
+
+	const fitModel = () => {
+		const width = container.clientWidth;
+		const height = container.clientHeight;
+		if (width === 0 || height === 0) return;
+		app.renderer.resize(width, height);
+		const scale = Math.min(
+			(width * FILL) / natural.width,
+			(height * FILL) / natural.height,
+		);
+		model.scale.set(scale);
+		model.position.set(width / 2, height / 2);
+	};
+	fitModel();
+	observer = new ResizeObserver(fitModel);
+	observer.observe(container);
+
+	// Set the mouth after motions, physics and pose, right before the model applies its parameters.
+	const internal = model.internalModel as Cubism4InternalModel;
+	let lastUpdate = performance.now();
+	internal.on("beforeModelUpdate", () => {
+		const now = performance.now();
+		internal.coreModel.setParameterValueById(
+			"ParamMouthOpenY",
+			mouthOpen(now - lastUpdate),
+		);
+		lastUpdate = now;
+	});
+
+	return { destroy };
+}
