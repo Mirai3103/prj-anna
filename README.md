@@ -32,6 +32,12 @@ Sân khấu dùng `pixi-live2d-display` (entry `cubism4`) trên `@pixi/*` v6 (AD
 - Đường dẫn model khai báo trong định nghĩa Nhân vật: `src/character/anna.ts`.
 - Lip-sync theo âm lượng: Sân khấu nhận một `VoiceLevelSource` bất kỳ (`src/components/stage/lip-sync.ts`). `playVoice()` trong `voice-playback.ts` phát audio qua Web Audio và trả về nguồn đó. Nút "Phát thử" dùng nó với file giọng mẫu.
 
+## Backend và lưu trữ
+
+- Mọi logic server nằm trong `createBackend({ model, db })` (`src/server/backend.ts`). Route `/api/chat` và server function trong `src/server/conversations.functions.ts` chỉ là vỏ mỏng gọi nó. `src/server/composition.server.ts` là nơi duy nhất đọc env. `src/server.ts` dựng Backend ngay khi server khởi động, nên thiếu biến bắt buộc là báo tên từng biến ngay.
+- SQLite qua Drizzle + better-sqlite3. Sửa `src/db/schema.ts` rồi `bun run db:generate` để sinh migration vào `drizzle/` (commit thư mục này). App tự chạy migration khi mở database, test dùng cùng migration trên SQLite in-memory.
+- LLM: dịch vụ tương thích OpenAI qua `@ai-sdk/openai-compatible`. Không retry tự động; câu trả lời lỗi hoặc đứt giữa chừng không được lưu.
+
 ## Giao diện
 
 Tailwind v4. Token (màu Chromatic `primary`/`complementary`, font, bề mặt trong mờ) chuyển từ design system của airi, xem chú thích đầu `src/styles.css`. Chỉ light mode.
