@@ -12,10 +12,13 @@ import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
 import { speakableText } from "./speech/speakable-text";
+import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
 
 export interface BackendDeps {
 	model: LanguageModel;
+	/** Hears what the player says by push-to-talk. */
+	stt: SpeechToText;
 	/** Reads Anna's replies aloud. */
 	tts: TextToSpeech;
 	db: Db;
@@ -27,6 +30,9 @@ export interface BackendDeps {
 
 /** Most model calls in one turn: tool calls plus the final answer. Stops a model that never stops calling tools. */
 export const MAX_STEPS_PER_TURN = 5;
+
+/** The language the player speaks, as an ISO 639-1 code for the STT service. */
+const PLAYER_LANGUAGE = "vi";
 
 /** Longest Conversation title, in characters, ellipsis included. */
 const MAX_TITLE_LENGTH = 50;
@@ -55,7 +61,14 @@ export class ConversationNotFoundError extends Error {
  * Backend: all server-side logic. Routes and server functions are thin shells around it; the
  * composition root builds it with the real model and database.
  */
-export function createBackend({ model, tts, db, random, now }: BackendDeps) {
+export function createBackend({
+	model,
+	stt,
+	tts,
+	db,
+	random,
+	now,
+}: BackendDeps) {
 	const tools = createAnnaTools({ random });
 
 	async function getConversation(id: string): Promise<Conversation | null> {
@@ -191,6 +204,15 @@ export function createBackend({ model, tts, db, random, now }: BackendDeps) {
 			const spoken = speakableText(text);
 			if (!spoken) return null;
 			return tts.synthesize(spoken);
+		},
+
+		/**
+		 * What the player said in a push-to-talk recording, trimmed. An empty string when nothing was
+		 * recognised: the client decides what to do about it.
+		 */
+		async transcribe(audio: Blob): Promise<string> {
+			const text = await stt.transcribe(audio, { language: PLAYER_LANGUAGE });
+			return text.trim();
 		},
 	};
 }

@@ -7,7 +7,9 @@ import {
 import { createDb } from "#/db";
 import { type Backend, createBackend } from "./backend";
 import { readEnv, readServerEnv } from "./server-env";
+import { createElevenLabsSpeechToText } from "./speech/elevenlabs-stt";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
+import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
 import { createVieNeuTextToSpeech } from "./speech/vieneu-tts";
 
@@ -35,7 +37,8 @@ function buildBackend(): Backend {
 			model: llm.chatModel(env.LLM_MODEL),
 			middleware: reasoningMiddleware(process.env.LLM_REASONING),
 		}),
-		tts: buildTextToSpeech(env.TTS_PROVIDER),
+		stt: buildSpeechService("STT_PROVIDER", STT_PROVIDERS, env.STT_PROVIDER),
+		tts: buildSpeechService("TTS_PROVIDER", TTS_PROVIDERS, env.TTS_PROVIDER),
 		db: createDb(env.DATABASE_URL),
 		random: Math.random,
 		now: () => new Date(),
@@ -92,12 +95,28 @@ const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
 	),
 };
 
-function buildTextToSpeech(name: string): TextToSpeech {
-	const tts = TTS_PROVIDERS[name];
-	if (!tts) {
+/** Every STT adapter, by its `STT_PROVIDER` name. A new service only needs an entry here. */
+const STT_PROVIDERS: Record<string, Provider<SpeechToText>> = {
+	elevenlabs: provider(["ELEVENLABS_API_KEY", "ELEVENLABS_STT_MODEL"], (env) =>
+		createElevenLabsSpeechToText({
+			apiKey: env.ELEVENLABS_API_KEY,
+			modelId: env.ELEVENLABS_STT_MODEL,
+			fetch: globalThis.fetch,
+		}),
+	),
+};
+
+/** The adapter `name` picks from `providers`, built from the env vars it needs. */
+function buildSpeechService<Service>(
+	variable: string,
+	providers: Record<string, Provider<Service>>,
+	name: string,
+): Service {
+	const chosen = providers[name];
+	if (!chosen) {
 		throw new Error(
-			`TTS_PROVIDER không hỗ trợ "${name}". Chọn một trong: ${Object.keys(TTS_PROVIDERS).join(", ")}.`,
+			`${variable} không hỗ trợ "${name}". Chọn một trong: ${Object.keys(providers).join(", ")}.`,
 		);
 	}
-	return tts.create(readEnv(process.env, tts.env));
+	return chosen.create(readEnv(process.env, chosen.env));
 }

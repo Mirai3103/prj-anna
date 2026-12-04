@@ -1,3 +1,7 @@
+import {
+	ELEVENLABS_API_BASE_URL,
+	elevenLabsErrorReason,
+} from "./elevenlabs-api";
 import { type TextToSpeech, TextToSpeechError } from "./text-to-speech";
 
 export interface ElevenLabsTextToSpeechOptions {
@@ -10,8 +14,6 @@ export interface ElevenLabsTextToSpeechOptions {
 	fetch: typeof globalThis.fetch;
 }
 
-const API_BASE_URL = "https://api.elevenlabs.io/v1";
-
 /** TextToSpeech through ElevenLabs' text-to-speech endpoint. Answers with MP3. */
 export function createElevenLabsTextToSpeech({
 	apiKey,
@@ -22,7 +24,7 @@ export function createElevenLabsTextToSpeech({
 	return {
 		async synthesize(text) {
 			const response = await fetch(
-				`${API_BASE_URL}/text-to-speech/${encodeURIComponent(voiceId)}`,
+				`${ELEVENLABS_API_BASE_URL}/text-to-speech/${encodeURIComponent(voiceId)}`,
 				{
 					method: "POST",
 					headers: {
@@ -34,7 +36,7 @@ export function createElevenLabsTextToSpeech({
 				},
 			);
 			if (!response.ok) {
-				const reason = await errorReason(response);
+				const reason = await elevenLabsErrorReason(response);
 				throw new TextToSpeechError(
 					`ElevenLabs TTS lỗi HTTP ${response.status}${reason ? `: ${reason}` : ""}`,
 				);
@@ -42,20 +44,4 @@ export function createElevenLabsTextToSpeech({
 			return response.blob();
 		},
 	};
-}
-
-/** ElevenLabs explains errors as `{ detail: { message } }` or `{ detail: "…" }`; anything else is dropped. */
-async function errorReason(response: Response): Promise<string | undefined> {
-	const body: unknown = await response.json().catch(() => undefined);
-	if (!isRecord(body)) return undefined;
-	const { detail } = body;
-	if (typeof detail === "string") return detail;
-	if (isRecord(detail) && typeof detail.message === "string") {
-		return detail.message;
-	}
-	return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null;
 }

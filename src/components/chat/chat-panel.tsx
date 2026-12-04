@@ -28,6 +28,7 @@ import {
 } from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage, DiceRoll } from "#/server/anna-tools";
+import { type PushToTalk, usePushToTalk } from "./push-to-talk";
 
 interface ChatPanelProps {
 	conversationId: string;
@@ -46,7 +47,8 @@ interface ChatPanelProps {
  * along the bottom, and the messages show only while the menu is on them (see `useMobileMenu`).
  * Mount it with `key={conversationId}`
  * so switching Conversations starts afresh. Anna reads each reply aloud while it streams, a
- * sentence at a time. Push-to-talk comes with the speech ticket.
+ * sentence at a time. Holding the mic button (or Space, unless typing) records the player, and
+ * what they said is sent as their message.
  */
 export function ChatPanel({
 	conversationId,
@@ -92,6 +94,22 @@ export function ChatPanel({
 
 	const isReplying = status === "submitted" || status === "streaming";
 	const canSend = !isReplying && input.trim() !== "";
+
+	/** What the player said by push-to-talk, waiting for Anna to finish the reply in progress. */
+	const [spoken, setSpoken] = useState<string | null>(null);
+	const talk = usePushToTalk({
+		// The player cuts in: Anna falls silent at once.
+		onStart: () => readAloud.stop(),
+		// Said twice during one reply: both go, as one message.
+		onTranscript: (text) =>
+			setSpoken((waiting) => (waiting ? `${waiting} ${text}` : text)),
+	});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: sends once the reply in progress is done.
+	useEffect(() => {
+		if (spoken === null || isReplying) return;
+		sendMessage({ text: spoken });
+		setSpoken(null);
+	}, [spoken, isReplying]);
 
 	/** Asks for the failed reply again. Whatever Anna was still saying stops first. */
 	function retry() {
@@ -221,6 +239,15 @@ export function ChatPanel({
 				<ReplyFailed onRetry={retry} className="mx-3 mb-1 md:hidden" />
 			)}
 
+			{/* Always there, so screen readers announce a notice when it appears. */}
+			<output aria-live="polite" className="contents">
+				{talk.notice && (
+					<p className="mx-3 mb-1 animate-fade-in self-start rounded-lg bg-complementary-100/80 px-3 py-2 text-sm text-complementary-800">
+						{talk.notice}
+					</p>
+				)}
+			</output>
+
 			{/* The composer keeps a 0.5rem inset, so its radius is rounded-xl minus 0.5rem (rounded = 0.25rem). */}
 			<form
 				className="flex items-end gap-2 p-2 max-md:hidden"
@@ -234,9 +261,7 @@ export function ChatPanel({
 						className="block max-h-[300px] min-h-[82px] w-full resize-none bg-transparent px-3 pt-2.5 pb-12 text-sm font-medium text-primary-600 outline-none placeholder:text-primary-500"
 					/>
 					<div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1.5 pl-1.5">
-						<span className="text-xs text-primary-500">
-							{isReplying ? "Anna đang trả lời…" : "Enter để gửi"}
-						</span>
+						<ComposerStatus talk={talk} isReplying={isReplying} />
 						<Button
 							type="submit"
 							variant="primary"
@@ -250,15 +275,7 @@ export function ChatPanel({
 					</div>
 				</div>
 
-				<Button
-					variant="secondary"
-					shape="circle"
-					size="lg"
-					aria-label="Giữ để nói"
-					disabled
-				>
-					<MicIcon className="size-6" />
-				</Button>
+				<MicButton talk={talk} variant="secondary" size="lg" />
 			</form>
 
 			{/* A phone's composer: one line, with the mic inside it and send beside it. */}
@@ -274,22 +291,13 @@ export function ChatPanel({
 				<div className="surface-composer flex min-h-12 flex-1 items-end rounded-3xl pr-1 pl-4">
 					<textarea
 						{...composerProps}
-						placeholder={isReplying ? "Anna đang trả lời…" : "Nói gì đó…"}
+						placeholder={composerStatus(talk, isReplying) ?? "Nói gì đó…"}
 						rows={1}
 						enterKeyHint="send"
 						// 16px text keeps iOS from zooming in on focus.
 						className="field-sizing-content block max-h-32 min-h-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 font-medium text-primary-700 outline-none placeholder:text-primary-500"
 					/>
-					<Button
-						variant="ghost"
-						shape="circle"
-						size="md"
-						aria-label="Giữ để nói"
-						disabled
-						className="mb-1"
-					>
-						<MicIcon className="size-5" />
-					</Button>
+					<MicButton talk={talk} variant="ghost" size="md" className="mb-1" />
 				</div>
 				<Button
 					type="submit"
@@ -304,6 +312,82 @@ export function ChatPanel({
 			</form>
 		</section>
 	);
+}
+
+/** Hold to talk. Turns warm while recording, and pulses while the words are being made out. */
+function MicButton({
+	talk,
+	variant,
+	size,
+	className,
+}: {
+	talk: PushToTalk;
+	variant: "secondary" | "ghost";
+	size: "md" | "lg";
+	className?: string;
+}) {
+	const recording = talk.state === "recording";
+	const transcribing = talk.state === "transcribing";
+	return (
+		<Button
+			{...talk.buttonProps}
+			variant={variant}
+			shape="circle"
+			size={size}
+			aria-label="Giữ để nói"
+			aria-pressed={recording}
+			aria-busy={transcribing || undefined}
+			title="Giữ để nói (hoặc giữ phím Space)"
+			className={cx(
+				"touch-none select-none",
+				recording &&
+					"bg-complementary-500 text-white ring-4 ring-complementary-300/60 hover:bg-complementary-500 hover:text-white",
+				transcribing && "animate-pulse",
+				className,
+			)}
+		>
+			<MicIcon className={size === "lg" ? "size-6" : "size-5"} />
+		</Button>
+	);
+}
+
+/** The line under the message box: what push-to-talk or Anna is doing, or how to send. */
+function ComposerStatus({
+	talk,
+	isReplying,
+}: {
+	talk: PushToTalk;
+	isReplying: boolean;
+}) {
+	if (talk.state === "recording") {
+		return (
+			<span className="flex items-center gap-1.5 text-xs font-semibold text-complementary-700">
+				<span className="size-2 animate-pulse rounded-full bg-complementary-500" />
+				{composerStatus(talk, false)}
+			</span>
+		);
+	}
+	const status = composerStatus(talk, isReplying);
+	return (
+		<span
+			className={cx(
+				"text-xs",
+				talk.state === "transcribing"
+					? "animate-pulse text-primary-600"
+					: "text-primary-500",
+			)}
+		>
+			{status ?? "Enter để gửi · giữ Space để nói"}
+		</span>
+	);
+}
+
+/** What push-to-talk or Anna is busy with, for the composer to show; `null` when neither is. */
+function composerStatus(talk: PushToTalk, isReplying: boolean): string | null {
+	if (talk.state === "recording") return "Đang nghe… thả ra để gửi";
+	if (talk.state === "transcribing") return "Đang chuyển giọng nói…";
+	if (isReplying) return "Anna đang trả lời…";
+	return null;
 }
 
 function ReplyFailed({

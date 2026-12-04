@@ -1,12 +1,13 @@
 /**
  * Env vars the server cannot start without. Each speech provider adds its own (see the
- * composition root); `STT_PROVIDER` joins with the push-to-talk ticket.
+ * composition root).
  */
 const REQUIRED = [
 	"LLM_BASE_URL",
 	"LLM_API_KEY",
 	"LLM_MODEL",
 	"DATABASE_URL",
+	"STT_PROVIDER",
 	"TTS_PROVIDER",
 ] as const;
 

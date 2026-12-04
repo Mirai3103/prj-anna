@@ -9,6 +9,7 @@ import {
 	createBackend,
 	MAX_STEPS_PER_TURN,
 } from "./backend";
+import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
 
 /** A Backend on a fresh in-memory database, with a model that streams `replies` in turn. */
@@ -25,14 +26,16 @@ function setupWithModel(
 	random: () => number = Math.random,
 ) {
 	const tts = fakeTextToSpeech();
+	const stt = fakeSpeechToText();
 	const backend = createBackend({
 		model,
+		stt,
 		tts,
 		db: createDb(":memory:"),
 		random,
 		now: tickingClock(),
 	});
-	return { backend, model, tts };
+	return { backend, model, stt, tts };
 }
 
 /** A TextToSpeech that records what it was asked to read and answers with a fixed clip. */
@@ -46,6 +49,22 @@ function fakeTextToSpeech() {
 		},
 	};
 	return tts;
+}
+
+/**
+ * A SpeechToText that hears `heard` in whatever it is given, and records the language it was
+ * asked to listen for.
+ */
+function fakeSpeechToText() {
+	const stt: SpeechToText & { heard: string; languages: string[] } = {
+		heard: "",
+		languages: [],
+		async transcribe(_audio, { language }) {
+			stt.languages.push(language);
+			return stt.heard;
+		},
+	};
+	return stt;
 }
 
 /** A clock that moves forward one second on every reading, so saves never share a timestamp. */
@@ -490,5 +509,26 @@ describe("speak", () => {
 
 		expect(audio).toBeNull();
 		expect(tts.spoken).toEqual([]);
+	});
+});
+
+describe("transcribe", () => {
+	const recording = () => new Blob(["webm"], { type: "audio/webm" });
+
+	it("trả về lời người chơi nói, đã trim, nghe bằng tiếng Việt", async () => {
+		const { backend, stt } = setup();
+		stt.heard = "  Chào Anna, đổ xúc xắc nha \n";
+
+		const text = await backend.transcribe(recording());
+
+		expect(text).toBe("Chào Anna, đổ xúc xắc nha");
+		expect(stt.languages).toEqual(["vi"]);
+	});
+
+	it("trả về chuỗi rỗng khi không nghe được lời nào", async () => {
+		const { backend, stt } = setup();
+		stt.heard = " ";
+
+		expect(await backend.transcribe(recording())).toBe("");
 	});
 });

@@ -31,6 +31,7 @@ describe(".env.example", () => {
 				"ELEVENLABS_API_KEY",
 				"ELEVENLABS_VOICE_ID",
 				"ELEVENLABS_TTS_MODEL",
+				"ELEVENLABS_STT_MODEL",
 				"DATABASE_URL",
 			]),
 		);
