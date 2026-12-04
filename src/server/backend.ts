@@ -184,8 +184,8 @@ export function createBackend({ model, tts, db, random, now }: BackendDeps) {
 		},
 
 		/**
-		 * Anna's reply read aloud, as encoded audio. Markdown is stripped so it is never read out;
-		 * `null` when nothing is left to say, and the TTS service is not called.
+		 * A sentence of Anna's reply read aloud, as encoded audio. Markdown is stripped so it is
+		 * never read out; `null` when nothing is left to say, and the TTS service is not called.
 		 */
 		async speak(text: string): Promise<Blob | null> {
 			const spoken = speakableText(text);

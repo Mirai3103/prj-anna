@@ -1,9 +1,15 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import {
+	defaultSettingsMiddleware,
+	type LanguageModelMiddleware,
+	wrapLanguageModel,
+} from "ai";
 import { createDb } from "#/db";
 import { type Backend, createBackend } from "./backend";
 import { readEnv, readServerEnv } from "./server-env";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
 import type { TextToSpeech } from "./speech/text-to-speech";
+import { createVieNeuTextToSpeech } from "./speech/vieneu-tts";
 
 /**
  * Composition root: the only place that reads env and builds the real model, speech services,
@@ -25,12 +31,31 @@ function buildBackend(): Backend {
 		apiKey: env.LLM_API_KEY,
 	});
 	return createBackend({
-		model: llm.chatModel(env.LLM_MODEL),
+		model: wrapLanguageModel({
+			model: llm.chatModel(env.LLM_MODEL),
+			middleware: reasoningMiddleware(process.env.LLM_REASONING),
+		}),
 		tts: buildTextToSpeech(env.TTS_PROVIDER),
 		db: createDb(env.DATABASE_URL),
 		random: Math.random,
 		now: () => new Date(),
 	});
+}
+
+/**
+ * The optional `LLM_REASONING` env var, sent as `reasoning_effort` on every call
+ * (e.g. `none` turns thinking off on Ollama). Unset leaves the provider's default.
+ */
+function reasoningMiddleware(
+	reasoning: string | undefined,
+): LanguageModelMiddleware[] {
+	const effort = reasoning?.trim();
+	if (!effort) return [];
+	return [
+		defaultSettingsMiddleware({
+			settings: { providerOptions: { llm: { reasoningEffort: effort } } },
+		}),
+	];
 }
 
 /** A speech service adapter: the env vars it needs, and how to build it from them. */
@@ -57,6 +82,13 @@ const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
 				modelId: env.ELEVENLABS_TTS_MODEL,
 				fetch: globalThis.fetch,
 			}),
+	),
+	vieneu: provider(["VIENEU_API_KEY", "VIENEU_VOICE_ID"], (env) =>
+		createVieNeuTextToSpeech({
+			apiKey: env.VIENEU_API_KEY,
+			voiceId: env.VIENEU_VOICE_ID,
+			fetch: globalThis.fetch,
+		}),
 	),
 };
 

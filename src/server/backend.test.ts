@@ -468,6 +468,13 @@ describe("speak", () => {
 			"Ra 2*3 nè, *thật* đó",
 			"Ra 2*3 nè, thật đó",
 		],
+		// Replies are read one sentence at a time, so a styled run can be cut in two.
+		["đầu in đậm bị cắt rời", "**Câu một.", "Câu một."],
+		["cuối in đậm bị cắt rời", "Câu hai.**", "Câu hai."],
+		["dấu in nghiêng, code lẻ", "_Nhẹ thôi, `đổ", "Nhẹ thôi, đổ"],
+		["dấu _ trong tên vẫn giữ", "Gọi roll_dice nhé", "Gọi roll_dice nhé"],
+		["dấu lẻ trước dấu câu", "Câu hai**.", "Câu hai."],
+		["dấu lẻ sau dấu mở ngoặc", "(_ừ đó)", "(ừ đó)"],
 	])("lọc markdown (%s) trước khi đưa cho TTS", async (_, reply, spoken) => {
 		const { backend, tts } = setup();
 

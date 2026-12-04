@@ -10,17 +10,28 @@ export interface VoicePlayback {
 
 let sharedContext: AudioContext | undefined;
 
+function audioContext(): AudioContext {
+	sharedContext ??= new AudioContext();
+	return sharedContext;
+}
+
 /**
- * Plays encoded audio (WAV, MP3…) through Web Audio and exposes its level for lip-sync.
+ * Decodes encoded audio (WAV, MP3…) so it is ready to play at once. Done as soon as a sentence's
+ * audio arrives, while the sentence before it still plays, to keep the pause between them short.
+ */
+export function decodeVoice(audio: ArrayBuffer): Promise<AudioBuffer> {
+	return audioContext().decodeAudioData(audio);
+}
+
+/**
+ * Plays decoded audio through Web Audio and exposes its level for lip-sync.
  * The browser only lets the AudioContext start once the page has had a user gesture (a click,
  * a key press), which sending a message always is.
  */
-export async function playVoice(audio: ArrayBuffer): Promise<VoicePlayback> {
-	sharedContext ??= new AudioContext();
-	const context = sharedContext;
+export async function playVoice(buffer: AudioBuffer): Promise<VoicePlayback> {
+	const context = audioContext();
 	await context.resume();
 
-	const buffer = await context.decodeAudioData(audio);
 	const source = new AudioBufferSourceNode(context, { buffer });
 	const analyser = new AnalyserNode(context, { fftSize: 1024 });
 	source.connect(analyser).connect(context.destination);

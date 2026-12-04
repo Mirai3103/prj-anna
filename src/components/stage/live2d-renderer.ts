@@ -18,6 +18,13 @@ skipHello();
 
 /** Share of the Sân khấu the model can take, so it never touches the edges. */
 const FILL = 0.95;
+/**
+ * TEMP: how much bigger than a whole-body fit the model is drawn. Its head stays near the top and
+ * its legs run off the bottom, so the face reads at a glance. 1 fits the whole body.
+ */
+const ZOOM = 3;
+/** TEMP: gap above the model's head, as a share of the Sân khấu height, to clear the phone header. */
+const TOP_GAP = 0.06;
 
 export interface Live2DRendererOptions {
 	modelUrl: string;
@@ -66,7 +73,7 @@ export async function mountLive2DRenderer(
 
 	// Size at scale 1, measured once: fitting only ever changes the scale.
 	const natural = { width: model.width, height: model.height };
-	model.anchor.set(0.5, 0.5);
+	model.anchor.set(0.5, 0);
 	app.stage.addChild(model);
 
 	const fitModel = () => {
@@ -74,12 +81,12 @@ export async function mountLive2DRenderer(
 		const height = container.clientHeight;
 		if (width === 0 || height === 0) return;
 		app.renderer.resize(width, height);
-		const scale = Math.min(
+		const fit = Math.min(
 			(width * FILL) / natural.width,
 			(height * FILL) / natural.height,
 		);
-		model.scale.set(scale);
-		model.position.set(width / 2, height / 2);
+		model.scale.set(fit * ZOOM);
+		model.position.set(width / 2, height * TOP_GAP);
 	};
 	fitModel();
 	observer = new ResizeObserver(fitModel);

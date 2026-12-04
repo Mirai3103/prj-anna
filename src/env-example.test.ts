@@ -41,5 +41,6 @@ describe(".env.example", () => {
 
 		expect(keys.get("LLM_API_KEY")).toBe("");
 		expect(keys.get("ELEVENLABS_API_KEY")).toBe("");
+		expect(keys.get("VIENEU_API_KEY")).toBe("");
 	});
 });

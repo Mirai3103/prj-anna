@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getBackend } from "#/server/composition.server";
 
-/** Longest reply the endpoint reads aloud; Anna's spoken replies are a few sentences. */
+/** Longest text the endpoint reads aloud: far beyond a sentence, which is all the client sends. */
 const MAX_TEXT_LENGTH = 5000;
 
 /**
- * Reads one of Anna's replies aloud. Takes `{ text }` and answers with the encoded audio, or
- * `204` when the reply has nothing to say. The TTS key stays here on the server.
+ * Reads a sentence of Anna's reply aloud. Takes `{ text }` and answers with the encoded audio, or
+ * `204` when the sentence has nothing to say. The TTS key stays here on the server.
  */
 export const Route = createFileRoute("/api/speak")({
 	server: {

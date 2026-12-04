@@ -1,22 +1,37 @@
 import { createContext, use, useEffect, useRef, useState } from "react";
 import type { VoiceLevelSource } from "./lip-sync";
-import { playVoice, type VoicePlayback } from "./voice-playback";
+import { createSpeechQueue, type SpeechQueue } from "./speech-queue";
+import { decodeVoice, playVoice } from "./voice-playback";
 
 export interface AnnaVoice {
 	/** Muted: replies are not read aloud and the TTS service is never called. */
 	muted: boolean;
 	setMuted(muted: boolean): void;
-	/** Reads a reply aloud, cutting off whatever Anna was saying. Failures only log: the text is already on screen. */
-	say(text: string): void;
+	/**
+	 * Starts reading a new reply aloud, cutting off whatever Anna was saying. Give the reply its
+	 * sentences as they become whole. Failures only log: the text is already on screen.
+	 */
+	startReply(): SpokenReply;
+}
+
+/** One reply as Anna reads it aloud. */
+export interface SpokenReply {
+	/** Says this sentence after the ones given before it. */
+	say(sentence: string): void;
+	/**
+	 * Anna stops reading this reply now and says nothing more of it. Only ever silences this
+	 * reply, so a late call cannot cut off a newer one.
+	 */
+	stop(): void;
 }
 
 /** Survives reloads within the browser tab, not across visits. */
 const MUTED_STORAGE_KEY = "anna:muted";
 
 /**
- * Owns Anna's voice: fetches each reply's audio from `/api/speak` and plays it. Use it once, where
- * the Sân khấu lives: give `voice` to the Stage so the mouth follows the audio, and provide
- * `controls` through `AnnaVoiceContext` to whatever decides when Anna speaks.
+ * Owns Anna's voice: fetches each sentence's audio from `/api/speak` and plays them in turn. Use
+ * it once, where the Sân khấu lives: give `voice` to the Stage so the mouth follows the audio,
+ * and provide `controls` through `AnnaVoiceContext` to whatever decides when Anna speaks.
  */
 export function useAnnaVoiceController(): {
 	voice: VoiceLevelSource | null;
@@ -25,8 +40,8 @@ export function useAnnaVoiceController(): {
 	const [voice, setVoice] = useState<VoiceLevelSource | null>(null);
 	const [muted, setMutedState] = useState(false);
 	const mutedRef = useRef(false);
-	/** The utterance in progress, from fetching its audio to the end of playback. */
-	const currentRef = useRef<Utterance | null>(null);
+	/** The reply being read aloud, from its first sentence to the end of its playback. */
+	const currentRef = useRef<SpeechQueue | null>(null);
 
 	// Read after mount: the server has no sessionStorage, and the first render must match its HTML.
 	useEffect(() => {
@@ -36,52 +51,46 @@ export function useAnnaVoiceController(): {
 	}, []);
 
 	// Leaving the page must not leave Anna talking.
-	useEffect(() => () => cancel(currentRef.current), []);
+	useEffect(() => () => currentRef.current?.cancel(), []);
 
 	function silence() {
-		cancel(currentRef.current);
+		currentRef.current?.cancel();
 		currentRef.current = null;
 		setVoice(null);
 	}
 
-	async function say(text: string) {
+	function startReply(): SpokenReply {
 		silence();
-		if (mutedRef.current || text.trim() === "") return;
+		// Unmuting halfway through does not pick this reply up: only the next one is read.
+		if (mutedRef.current) return { say() {}, stop() {} };
 
-		const utterance: Utterance = { abort: new AbortController() };
-		currentRef.current = utterance;
-		const isCurrent = () => currentRef.current === utterance;
-		try {
-			const response = await fetch("/api/speak", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ text }),
-				signal: utterance.abort.signal,
-			});
-			if (response.status === 204) return; // Nothing to say once markdown is gone.
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			const audio = await response.arrayBuffer();
-			if (!isCurrent()) return;
-
-			const playback = await playVoice(audio);
-			if (!isCurrent()) {
-				playback.stop();
-				return;
-			}
-			utterance.playback = playback;
-			setVoice(playback.level);
-			await playback.finished;
-		} catch (error) {
-			// No retry (spec): Anna just stays quiet this turn.
-			if (!utterance.abort.signal.aborted) {
-				console.warn("Anna could not read this reply aloud:", error);
-			}
-		} finally {
-			if (isCurrent()) {
-				currentRef.current = null;
-				setVoice(null);
-			}
-		}
+		const queue: SpeechQueue = createSpeechQueue<AudioBuffer>({
+			synthesize: fetchVoice,
+			async play(audio, signal) {
+				const playback = await playVoice(audio);
+				if (signal.aborted) {
+					playback.stop();
+					return;
+				}
+				const stop = () => playback.stop();
+				signal.addEventListener("abort", stop);
+				setVoice(playback.level);
+				try {
+					await playback.finished;
+				} finally {
+					signal.removeEventListener("abort", stop);
+					if (currentRef.current === queue) setVoice(null);
+				}
+			},
+		});
+		currentRef.current = queue;
+		return {
+			say: (sentence) => queue.add(sentence),
+			stop() {
+				queue.cancel();
+				if (currentRef.current === queue) silence();
+			},
+		};
 	}
 
 	function setMuted(next: boolean) {
@@ -93,12 +102,24 @@ export function useAnnaVoiceController(): {
 
 	return {
 		voice,
-		controls: {
-			muted,
-			setMuted,
-			say: (text) => void say(text),
-		},
+		controls: { muted, setMuted, startReply },
 	};
+}
+
+/** One sentence's audio, decoded and ready to play; `null` when there is nothing to say. */
+async function fetchVoice(
+	text: string,
+	signal: AbortSignal,
+): Promise<AudioBuffer | null> {
+	const response = await fetch("/api/speak", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ text }),
+		signal,
+	});
+	if (response.status === 204) return null; // Nothing to say once markdown is gone.
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	return decodeVoice(await response.arrayBuffer());
 }
 
 // Storage can be blocked (privacy settings); muting must still work, just not survive a reload.
@@ -114,16 +135,6 @@ function storeMuted(muted: boolean) {
 	try {
 		sessionStorage.setItem(MUTED_STORAGE_KEY, String(muted));
 	} catch {}
-}
-
-interface Utterance {
-	abort: AbortController;
-	playback?: VoicePlayback;
-}
-
-function cancel(utterance: Utterance | null) {
-	utterance?.abort.abort();
-	utterance?.playback?.stop();
 }
 
 export const AnnaVoiceContext = createContext<AnnaVoice | null>(null);

@@ -7,20 +7,24 @@ import type { ConversationSummary } from "#/server/backend";
 import { createConversationFn } from "#/server/conversations.functions";
 
 /** Shown for a Conversation that has no title yet, before the player's first message. */
-const UNTITLED = "Cuộc trò chuyện mới";
+export const UNTITLED = "Cuộc trò chuyện mới";
 
 interface ConversationSidebarProps {
 	/** Saved Conversations, in the order to show them. */
 	conversations: Pick<ConversationSummary, "id" | "title">[];
+	/** Offer a button that folds the list into a single button. On by default. */
+	collapsible?: boolean;
 	className?: string;
 }
 
 /**
  * Floating list of saved Conversations, on the left of the Stage. The open one is highlighted.
- * Collapses to a single button so the Stage gets the room. Fills the height of a flex column.
+ * Collapses to a single button so the Stage gets the room. Fills the height of a flex column, and
+ * its width on a phone; wider screens get a fixed-width column.
  */
 export function ConversationSidebar({
 	conversations,
+	collapsible = true,
 	className,
 }: ConversationSidebarProps) {
 	const [collapsed, setCollapsed] = useState(false);
@@ -44,24 +48,26 @@ export function ConversationSidebar({
 		<aside
 			aria-label="Cuộc trò chuyện"
 			className={cx(
-				"surface-panel flex min-h-0 w-64 flex-1 animate-slide-up-and-fade flex-col gap-3 rounded-xl p-2",
+				"surface-panel flex min-h-0 w-full flex-1 animate-slide-up-and-fade flex-col md:w-64 gap-3 rounded-xl p-2",
 				className,
 			)}
 		>
-			<header className="flex items-center justify-between gap-2 pl-2">
+			<header className="flex min-h-8 items-center justify-between gap-2 pl-2">
 				<h2 className="text-sm font-semibold text-primary-900">
 					Cuộc trò chuyện
 				</h2>
-				<Button
-					variant="ghost"
-					shape="circle"
-					size="sm"
-					aria-label="Thu gọn sidebar"
-					aria-expanded={true}
-					onClick={() => setCollapsed(true)}
-				>
-					<SidebarIcon className="size-4" />
-				</Button>
+				{collapsible && (
+					<Button
+						variant="ghost"
+						shape="circle"
+						size="sm"
+						aria-label="Thu gọn sidebar"
+						aria-expanded={true}
+						onClick={() => setCollapsed(true)}
+					>
+						<SidebarIcon className="size-4" />
+					</Button>
+				)}
 			</header>
 
 			<NewConversationButton />

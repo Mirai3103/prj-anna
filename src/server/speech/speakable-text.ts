@@ -23,6 +23,16 @@ const INLINE: [RegExp, string][] = [
 	[emphasis("_"), "$1$2"], // _italic_
 ];
 
+/**
+ * Replies are read one sentence at a time, so a styled run can be cut in two and leave a marker
+ * with no partner. A lone backtick, or a run of `*`/`_` that is not inside a word (letters or
+ * digits on both sides), is such a leftover; `2*3` and `roll_dice` keep theirs.
+ */
+const STRAY_MARKERS: [RegExp, string][] = [
+	[/`/g, ""],
+	[new RegExp(`(?<![${WORD}])[*_]+|[*_]+(?![${WORD}])`, "gu"), ""],
+];
+
 /** Italics wrapped in `marker`, only at word edges, so `2*3*4` and `roll_dice` keep their marks. */
 function emphasis(marker: string): RegExp {
 	return new RegExp(
@@ -40,7 +50,7 @@ export function speakableText(markdown: string): string {
 			if (HORIZONTAL_RULE.test(line)) return "";
 			let text = line;
 			for (const prefix of LINE_PREFIXES) text = text.replace(prefix, "");
-			for (const [pattern, replacement] of INLINE) {
+			for (const [pattern, replacement] of [...INLINE, ...STRAY_MARKERS]) {
 				text = text.replace(pattern, replacement);
 			}
 			return text.replace(/\s{2,}/g, " ").trim();

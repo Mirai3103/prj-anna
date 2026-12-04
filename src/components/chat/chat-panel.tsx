@@ -1,13 +1,24 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
+	type ChangeEvent,
+	type FormEvent,
 	type KeyboardEvent,
 	type ReactNode,
 	useEffect,
 	useRef,
 	useState,
 } from "react";
-import { useAnnaVoice } from "#/components/stage/anna-voice";
+import { mobileMenuTop, useMobileMenu } from "#/components/layout/mobile-menu";
+import {
+	type AnnaVoice,
+	type SpokenReply,
+	useAnnaVoice,
+} from "#/components/stage/anna-voice";
+import {
+	createSentenceReader,
+	type SentenceReader,
+} from "#/components/stage/spoken-sentences";
 import { Button } from "#/components/ui/button";
 import {
 	MicIcon,
@@ -31,9 +42,11 @@ interface ChatPanelProps {
 }
 
 /**
- * Translucent chat panel floating on the right of the Stage. Mount it with `key={conversationId}`
- * so switching Conversations starts a fresh chat. Each whole reply is read aloud once it has
- * streamed. Push-to-talk comes with the speech ticket.
+ * Translucent chat panel floating on the right of the Stage. On a phone it shrinks to the composer
+ * along the bottom, and the messages show only while the menu is on them (see `useMobileMenu`).
+ * Mount it with `key={conversationId}`
+ * so switching Conversations starts afresh. Anna reads each reply aloud while it streams, a
+ * sentence at a time. Push-to-talk comes with the speech ticket.
  */
 export function ChatPanel({
 	conversationId,
@@ -43,6 +56,9 @@ export function ChatPanel({
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
 	const voice = useAnnaVoice();
+	const readAloud = useReadAloud(voice);
+	const menu = useMobileMenu();
+	const showMessages = menu.view === "chat";
 	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
 		id: conversationId,
 		messages: initialMessages,
@@ -55,11 +71,19 @@ export function ChatPanel({
 		}),
 		onFinish: ({ message, isAbort, isDisconnect, isError }) => {
 			onConversationChange();
-			// A broken reply is shown as failed, not read aloud.
-			if (isAbort || isDisconnect || isError) return;
-			voice.say(spokenTextOf(message));
+			// A broken reply is shown as failed: Anna stops where she is and says nothing more of it.
+			if (isAbort || isDisconnect || isError) readAloud.stop();
+			else readAloud.read(message, { ended: true });
 		},
 	});
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reads each new snapshot of the reply.
+	useEffect(() => {
+		const reply = messages.at(-1);
+		if (status === "streaming" && reply?.role === "assistant") {
+			readAloud.read(reply);
+		}
+	}, [messages, status]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: notify once per reply, not per callback identity.
 	useEffect(() => {
@@ -69,10 +93,28 @@ export function ChatPanel({
 	const isReplying = status === "submitted" || status === "streaming";
 	const canSend = !isReplying && input.trim() !== "";
 
+	/** Asks for the failed reply again. Whatever Anna was still saying stops first. */
+	function retry() {
+		readAloud.stop();
+		regenerate();
+	}
+
 	function send() {
 		if (!canSend) return;
 		sendMessage({ text: input.trim() });
 		setInput("");
+	}
+
+	const composerProps = {
+		"aria-label": "Tin nhắn",
+		value: input,
+		onChange: (event: ChangeEvent<HTMLTextAreaElement>) =>
+			setInput(event.target.value),
+		onKeyDown: handleKeyDown,
+	};
+	function submit(event: FormEvent) {
+		event.preventDefault();
+		send();
 	}
 
 	function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -107,11 +149,15 @@ export function ChatPanel({
 		<section
 			aria-label="Trò chuyện với Anna"
 			className={cx(
-				"surface-panel flex animate-slide-up-and-fade flex-col rounded-xl",
+				"absolute inset-x-0 bottom-0 z-20 flex animate-slide-up-and-fade flex-col",
+				showMessages && mobileMenuTop,
+				// The Conversation list takes the phone screen; only wider screens show both.
+				menu.view === "history" && "max-md:hidden",
+				"md:surface-panel md:inset-y-3 md:right-3 md:left-auto md:w-[min(24rem,calc(100%-1.5rem))] md:rounded-xl",
 				className,
 			)}
 		>
-			<header className="flex items-center justify-between px-4 pt-3 pb-2">
+			<header className="flex items-center justify-between px-4 pt-3 pb-2 max-md:hidden">
 				<h2 className="text-base font-semibold text-primary-900">Anna</h2>
 				<Button
 					variant="ghost"
@@ -134,7 +180,10 @@ export function ChatPanel({
 			<div
 				ref={scrollRef}
 				aria-live="polite"
-				className="flex flex-1 flex-col gap-2 overflow-y-auto px-3 py-1"
+				className={cx(
+					"flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-1",
+					!showMessages && "max-md:hidden",
+				)}
 			>
 				{visibleMessages.length === 0 && status === "ready" && (
 					<p className="m-auto text-sm text-primary-700/80">
@@ -164,35 +213,24 @@ export function ChatPanel({
 					</MessageBubble>
 				)}
 
-				{status === "error" && (
-					<div
-						role="alert"
-						className="flex items-center justify-between gap-2 self-start rounded-lg bg-complementary-100/80 px-3 py-2 text-sm text-complementary-800"
-					>
-						<span>Anna không trả lời được.</span>
-						<Button size="sm" variant="secondary" onClick={() => regenerate()}>
-							Gửi lại
-						</Button>
-					</div>
-				)}
+				{status === "error" && <ReplyFailed onRetry={retry} />}
 			</div>
+
+			{/* With the messages hidden on a phone, a failed reply still needs saying. */}
+			{status === "error" && !showMessages && (
+				<ReplyFailed onRetry={retry} className="mx-3 mb-1 md:hidden" />
+			)}
 
 			{/* The composer keeps a 0.5rem inset, so its radius is rounded-xl minus 0.5rem (rounded = 0.25rem). */}
 			<form
-				className="flex items-end gap-2 p-2"
-				onSubmit={(event) => {
-					event.preventDefault();
-					send();
-				}}
+				className="flex items-end gap-2 p-2 max-md:hidden"
+				onSubmit={submit}
 			>
 				<div className="surface-composer relative flex-1 overflow-hidden rounded">
 					<textarea
-						aria-label="Tin nhắn"
+						{...composerProps}
 						placeholder="Nhắn cho Anna…"
 						rows={2}
-						value={input}
-						onChange={(event) => setInput(event.target.value)}
-						onKeyDown={handleKeyDown}
 						className="block max-h-[300px] min-h-[82px] w-full resize-none bg-transparent px-3 pt-2.5 pb-12 text-sm font-medium text-primary-600 outline-none placeholder:text-primary-500"
 					/>
 					<div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1.5 pl-1.5">
@@ -222,7 +260,72 @@ export function ChatPanel({
 					<MicIcon className="size-6" />
 				</Button>
 			</form>
+
+			{/* A phone's composer: one line, with the mic inside it and send beside it. */}
+			<form
+				className={cx(
+					"flex items-end gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden",
+					// Lifts the composer off whatever part of Anna stands behind it.
+					!showMessages &&
+						"bg-linear-to-t from-primary-50/70 via-primary-50/40 to-transparent pt-8",
+				)}
+				onSubmit={submit}
+			>
+				<div className="surface-composer flex min-h-12 flex-1 items-end rounded-3xl pr-1 pl-4">
+					<textarea
+						{...composerProps}
+						placeholder={isReplying ? "Anna đang trả lời…" : "Nói gì đó…"}
+						rows={1}
+						enterKeyHint="send"
+						// 16px text keeps iOS from zooming in on focus.
+						className="field-sizing-content block max-h-32 min-h-0 flex-1 resize-none bg-transparent py-3 text-base leading-6 font-medium text-primary-700 outline-none placeholder:text-primary-500"
+					/>
+					<Button
+						variant="ghost"
+						shape="circle"
+						size="md"
+						aria-label="Giữ để nói"
+						disabled
+						className="mb-1"
+					>
+						<MicIcon className="size-5" />
+					</Button>
+				</div>
+				<Button
+					type="submit"
+					variant="primary"
+					shape="circle"
+					size="lg"
+					aria-label="Gửi"
+					disabled={!canSend}
+				>
+					<SendIcon className="size-5" />
+				</Button>
+			</form>
 		</section>
+	);
+}
+
+function ReplyFailed({
+	onRetry,
+	className,
+}: {
+	onRetry: () => void;
+	className?: string;
+}) {
+	return (
+		<div
+			role="alert"
+			className={cx(
+				"flex items-center justify-between gap-2 self-start rounded-lg bg-complementary-100/80 px-3 py-2 text-sm text-complementary-800",
+				className,
+			)}
+		>
+			<span>Anna không trả lời được.</span>
+			<Button size="sm" variant="secondary" onClick={onRetry}>
+				Gửi lại
+			</Button>
+		</div>
 	);
 }
 
@@ -281,12 +384,41 @@ function DiceCard({
 	);
 }
 
-/** What Anna says aloud for a reply: only her words, never the tool call cards between them. */
-function spokenTextOf(message: AnnaUIMessage): string {
-	return message.parts
-		.flatMap((part) => (part.type === "text" ? [part.text.trim()] : []))
-		.filter((text) => text !== "")
-		.join("\n");
+/**
+ * Reads Anna's reply aloud while it streams: give `read` each snapshot of the reply, and every
+ * sentence that has become whole goes to her voice. Only her words are read, never the tool call
+ * cards between them.
+ */
+function useReadAloud(voice: AnnaVoice) {
+	const readingRef = useRef<{
+		messageId: string;
+		sentences: SentenceReader;
+		spoken: SpokenReply;
+	} | null>(null);
+
+	// Switching Conversations unmounts the chat panel, and Anna stops mid-reply.
+	useEffect(() => () => readingRef.current?.spoken.stop(), []);
+
+	return {
+		read(reply: AnnaUIMessage, { ended = false } = {}) {
+			let reading = readingRef.current;
+			if (reading?.messageId !== reply.id) {
+				reading = {
+					messageId: reply.id,
+					sentences: createSentenceReader(),
+					spoken: voice.startReply(),
+				};
+				readingRef.current = reading;
+			}
+			for (const sentence of reading.sentences.read(reply.parts, { ended })) {
+				reading.spoken.say(sentence);
+			}
+		},
+		/** Anna stops reading the current reply, and says nothing more of it. */
+		stop() {
+			readingRef.current?.spoken.stop();
+		},
+	};
 }
 
 type Block =

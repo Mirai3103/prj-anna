@@ -13,9 +13,6 @@ export const Route = createFileRoute("/_stage/c/$conversationId")({
 	notFoundComponent: ConversationNotFound,
 });
 
-const panelClassName =
-	"absolute inset-y-3 right-3 w-[min(24rem,calc(100%-1.5rem))]";
-
 function ConversationPage() {
 	const conversation = Route.useLoaderData();
 	const router = useRouter();
@@ -31,7 +28,6 @@ function ConversationPage() {
 					filter: (match) => match.routeId === StageRoute.id,
 				})
 			}
-			className={panelClassName}
 		/>
 	);
 }
@@ -40,7 +36,7 @@ function ConversationNotFound() {
 	return (
 		<section
 			className={cx(
-				panelClassName,
+				"absolute inset-x-3 top-20 md:inset-y-3 md:right-3 md:left-auto md:w-[min(24rem,calc(100%-1.5rem))]",
 				"surface-panel flex flex-col items-center justify-center gap-3 rounded-xl p-4 text-center",
 			)}
 		>

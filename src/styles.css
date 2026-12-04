@@ -77,6 +77,7 @@
  * - surface-panel: a floating panel, from airi's ChatContainer.
  * - surface-overlay: a compact control, from airi's OverlayButton.
  * - surface-composer: the input inside a panel, from airi's ChatArea composer.
+ * - surface-sheet: the phone menu laid over the whole Stage, denser so text stays readable.
  */
 @utility surface-panel {
 	background-color: --alpha(var(--color-primary-50) / 50%);
@@ -86,6 +87,11 @@
 @utility surface-overlay {
 	background-color: --alpha(var(--color-neutral-50) / 80%);
 	backdrop-filter: blur(var(--blur-md));
+}
+
+@utility surface-sheet {
+	background-color: --alpha(var(--color-primary-50) / 75%);
+	backdrop-filter: blur(var(--blur-lg));
 }
 
 @utility surface-composer {
