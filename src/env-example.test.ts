@@ -32,6 +32,8 @@ describe(".env.example", () => {
 				"ELEVENLABS_VOICE_ID",
 				"ELEVENLABS_TTS_MODEL",
 				"ELEVENLABS_STT_MODEL",
+				"GOOGLE_STT_API_KEY",
+				"GOOGLE_STT_MODEL",
 				"DATABASE_URL",
 			]),
 		);
@@ -43,5 +45,6 @@ describe(".env.example", () => {
 		expect(keys.get("LLM_API_KEY")).toBe("");
 		expect(keys.get("ELEVENLABS_API_KEY")).toBe("");
 		expect(keys.get("VIENEU_API_KEY")).toBe("");
+		expect(keys.get("GOOGLE_STT_API_KEY")).toBe("");
 	});
 });
