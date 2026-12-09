@@ -11,6 +11,7 @@ import { createElevenLabsSpeechToText } from "./speech/elevenlabs-stt";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
 import { createGeminiSpeechToText } from "./speech/gemini-stt";
 import { createGoogleSpeechToText } from "./speech/google-stt";
+import { createOpenAISpeechToText } from "./speech/openai-stt";
 import {
 	createSpeechServices,
 	type SpeechServices,
@@ -136,6 +137,12 @@ const STT_PROVIDERS: Record<string, Provider<SpeechToText>> = {
 				modelId: env.GEMINI_STT_MODEL,
 				fetch: globalThis.fetch,
 			}),
+	),
+	openai: provider("OpenAI GPT-Transcribe", ["OPENAI_STT_API_KEY"], (env) =>
+		createOpenAISpeechToText({
+			apiKey: env.OPENAI_STT_API_KEY,
+			fetch: globalThis.fetch,
+		}),
 	),
 };
 
