@@ -9,6 +9,7 @@ import { type Backend, createBackend } from "./backend";
 import { readEnv, readServerEnv } from "./server-env";
 import { createElevenLabsSpeechToText } from "./speech/elevenlabs-stt";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
+import { createGeminiSpeechToText } from "./speech/gemini-stt";
 import { createGoogleSpeechToText } from "./speech/google-stt";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
@@ -109,6 +110,13 @@ const STT_PROVIDERS: Record<string, Provider<SpeechToText>> = {
 		createGoogleSpeechToText({
 			apiKey: env.GOOGLE_STT_API_KEY,
 			modelId: env.GOOGLE_STT_MODEL,
+			fetch: globalThis.fetch,
+		}),
+	),
+	gemini: provider(["GEMINI_STT_API_KEY", "GEMINI_STT_MODEL"], (env) =>
+		createGeminiSpeechToText({
+			apiKey: env.GEMINI_STT_API_KEY,
+			modelId: env.GEMINI_STT_MODEL,
 			fetch: globalThis.fetch,
 		}),
 	),
