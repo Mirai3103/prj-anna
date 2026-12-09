@@ -46,7 +46,7 @@ interface ChatPanelProps {
  * Translucent chat panel floating on the right of the Stage. On a phone it shrinks to the composer
  * along the bottom, and the messages show only while the menu is on them (see `useMobileMenu`).
  * Mount it with `key={conversationId}`
- * so switching Conversations starts afresh. Anna reads each reply aloud while it streams, a
+ * so switching Conversations starts afresh. Lan reads each reply aloud while it streams, a
  * sentence at a time. Holding the mic button (or Space, unless typing) records the player, and
  * what they said is sent as their message.
  */
@@ -73,7 +73,7 @@ export function ChatPanel({
 		}),
 		onFinish: ({ message, isAbort, isDisconnect, isError }) => {
 			onConversationChange();
-			// A broken reply is shown as failed: Anna stops where she is and says nothing more of it.
+			// A broken reply is shown as failed: Lan stops where she is and says nothing more of it.
 			if (isAbort || isDisconnect || isError) readAloud.stop();
 			else readAloud.read(message, { ended: true });
 		},
@@ -95,10 +95,10 @@ export function ChatPanel({
 	const isReplying = status === "submitted" || status === "streaming";
 	const canSend = !isReplying && input.trim() !== "";
 
-	/** What the player said by push-to-talk, waiting for Anna to finish the reply in progress. */
+	/** What the player said by push-to-talk, waiting for Lan to finish the reply in progress. */
 	const [spoken, setSpoken] = useState<string | null>(null);
 	const talk = usePushToTalk({
-		// The player cuts in: Anna falls silent at once.
+		// The player cuts in: Lan falls silent at once.
 		onStart: () => readAloud.stop(),
 		// Said twice during one reply: both go, as one message.
 		onTranscript: (text) =>
@@ -111,7 +111,7 @@ export function ChatPanel({
 		setSpoken(null);
 	}, [spoken, isReplying]);
 
-	/** Asks for the failed reply again. Whatever Anna was still saying stops first. */
+	/** Asks for the failed reply again. Whatever Lan was still saying stops first. */
 	function retry() {
 		readAloud.stop();
 		regenerate();
@@ -165,7 +165,7 @@ export function ChatPanel({
 
 	return (
 		<section
-			aria-label="Trò chuyện với Anna"
+			aria-label="Trò chuyện với Lan"
 			className={cx(
 				"absolute inset-x-0 bottom-0 z-20 flex animate-slide-up-and-fade flex-col",
 				showMessages && mobileMenuTop,
@@ -176,14 +176,14 @@ export function ChatPanel({
 			)}
 		>
 			<header className="flex items-center justify-between px-4 pt-3 pb-2 max-md:hidden">
-				<h2 className="text-base font-semibold text-primary-900">Anna</h2>
+				<h2 className="text-base font-semibold text-primary-900">Lan</h2>
 				<Button
 					variant="ghost"
 					shape="circle"
 					size="sm"
 					aria-label="Tắt tiếng"
 					aria-pressed={voice.muted}
-					title={voice.muted ? "Bật tiếng Anna" : "Tắt tiếng Anna"}
+					title={voice.muted ? "Bật tiếng Lan" : "Tắt tiếng Lan"}
 					onClick={() => voice.setMuted(!voice.muted)}
 					className="-mr-2"
 				>
@@ -205,7 +205,7 @@ export function ChatPanel({
 			>
 				{visibleMessages.length === 0 && status === "ready" && (
 					<p className="m-auto text-sm text-primary-700/80">
-						Chào Anna một tiếng để bắt đầu nhé.
+						Chào Lan một tiếng để bắt đầu nhé.
 					</p>
 				)}
 
@@ -226,7 +226,7 @@ export function ChatPanel({
 				{status === "submitted" && (
 					<MessageBubble from="assistant">
 						<span className="animate-pulse text-neutral-500">
-							Anna đang nghĩ…
+							Lan đang nghĩ…
 						</span>
 					</MessageBubble>
 				)}
@@ -256,7 +256,7 @@ export function ChatPanel({
 				<div className="surface-composer relative flex-1 overflow-hidden rounded">
 					<textarea
 						{...composerProps}
-						placeholder="Nhắn cho Anna…"
+						placeholder="Nhắn cho Lan…"
 						rows={2}
 						className="block max-h-[300px] min-h-[82px] w-full resize-none bg-transparent px-3 pt-2.5 pb-12 text-sm font-medium text-primary-600 outline-none placeholder:text-primary-500"
 					/>
@@ -282,7 +282,7 @@ export function ChatPanel({
 			<form
 				className={cx(
 					"flex items-end gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden",
-					// Lifts the composer off whatever part of Anna stands behind it.
+					// Lifts the composer off whatever part of Lan stands behind it.
 					!showMessages &&
 						"bg-linear-to-t from-primary-50/70 via-primary-50/40 to-transparent pt-8",
 				)}
@@ -351,7 +351,7 @@ function MicButton({
 	);
 }
 
-/** The line under the message box: what push-to-talk or Anna is doing, or how to send. */
+/** The line under the message box: what push-to-talk or Lan is doing, or how to send. */
 function ComposerStatus({
 	talk,
 	isReplying,
@@ -382,11 +382,11 @@ function ComposerStatus({
 	);
 }
 
-/** What push-to-talk or Anna is busy with, for the composer to show; `null` when neither is. */
+/** What push-to-talk or Lan is busy with, for the composer to show; `null` when neither is. */
 function composerStatus(talk: PushToTalk, isReplying: boolean): string | null {
 	if (talk.state === "recording") return "Đang nghe… thả ra để gửi";
 	if (talk.state === "transcribing") return "Đang chuyển giọng nói…";
-	if (isReplying) return "Anna đang trả lời…";
+	if (isReplying) return "Lan đang trả lời…";
 	return null;
 }
 
@@ -405,7 +405,7 @@ function ReplyFailed({
 				className,
 			)}
 		>
-			<span>Anna không trả lời được.</span>
+			<span>Lan không trả lời được.</span>
 			<Button size="sm" variant="secondary" onClick={onRetry}>
 				Gửi lại
 			</Button>
@@ -440,7 +440,7 @@ function MessageBubble({
 	);
 }
 
-/** A roll_dice call, shown as a small card between Anna's words. `roll` is null while it runs. */
+/** A roll_dice call, shown as a small card between Lan's words. `roll` is null while it runs. */
 function DiceCard({
 	roll,
 	failed = false,
@@ -469,7 +469,7 @@ function DiceCard({
 }
 
 /**
- * Reads Anna's reply aloud while it streams: give `read` each snapshot of the reply, and every
+ * Reads Lan's reply aloud while it streams: give `read` each snapshot of the reply, and every
  * sentence that has become whole goes to her voice. Only her words are read, never the tool call
  * cards between them.
  */
@@ -480,7 +480,7 @@ function useReadAloud(voice: AnnaVoice) {
 		spoken: SpokenReply;
 	} | null>(null);
 
-	// Switching Conversations unmounts the chat panel, and Anna stops mid-reply.
+	// Switching Conversations unmounts the chat panel, and Lan stops mid-reply.
 	useEffect(() => () => readingRef.current?.spoken.stop(), []);
 
 	return {
@@ -498,7 +498,7 @@ function useReadAloud(voice: AnnaVoice) {
 				reading.spoken.say(sentence);
 			}
 		},
-		/** Anna stops reading the current reply, and says nothing more of it. */
+		/** Lan stops reading the current reply, and says nothing more of it. */
 		stop() {
 			readingRef.current?.spoken.stop();
 		},

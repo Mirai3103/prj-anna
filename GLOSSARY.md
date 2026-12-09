@@ -1,6 +1,6 @@
-# prj-anna
+# Quảng Ngãi Ký: Khám phá di sản - xây dựng cơ ngơi
 
-Một nhân vật AI Live2D trò chuyện với người chơi qua chữ hoặc giọng nói, hướng tới vai quản trò cho board game kiểu Cờ Tỷ Phú chơi ngoài đời thật.
+Quản trò Lan: một nhân vật AI Live2D trò chuyện với người chơi qua chữ hoặc giọng nói, hướng tới vai quản trò cho board game kiểu Cờ Tỷ Phú chơi ngoài đời thật.
 
 ## Language
 

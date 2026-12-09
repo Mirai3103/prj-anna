@@ -19,7 +19,7 @@ export interface BackendDeps {
 	model: LanguageModel;
 	/** Hears what the player says by push-to-talk. */
 	stt: SpeechToText;
-	/** Reads Anna's replies aloud. */
+	/** Reads Lan's replies aloud. */
 	tts: TextToSpeech;
 	db: Db;
 	/** Randomness for tools such as `roll_dice`, in [0, 1) like `Math.random`. */
@@ -147,7 +147,7 @@ export function createBackend({
 		},
 
 		/**
-		 * Saves the player's message, then streams Anna's reply as an AI SDK UI message stream. The
+		 * Saves the player's message, then streams Lan's reply as an AI SDK UI message stream. The
 		 * whole Conversation goes to the model every turn. The reply is saved only once it completes,
 		 * so a failed or cut-off reply never reaches the database.
 		 */
@@ -182,7 +182,7 @@ export function createBackend({
 				originalMessages: history,
 				generateMessageId: () => crypto.randomUUID(),
 				// The client shows its own error state; don't leak provider details to it.
-				onError: () => "Anna không trả lời được lúc này.",
+				onError: () => "Lan không trả lời được lúc này.",
 				onEnd: async ({ outcome, finishReason, responseMessage }) => {
 					// An LLM error mid-reply still ends the stream "completed", with an error finish.
 					const replyIsWhole =
@@ -197,7 +197,7 @@ export function createBackend({
 		},
 
 		/**
-		 * A sentence of Anna's reply read aloud, as encoded audio. Markdown is stripped so it is
+		 * A sentence of Lan's reply read aloud, as encoded audio. Markdown is stripped so it is
 		 * never read out; `null` when nothing is left to say, and the TTS service is not called.
 		 */
 		async speak(text: string): Promise<Blob | null> {

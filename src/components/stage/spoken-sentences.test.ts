@@ -61,7 +61,7 @@ describe("createSentenceReader", () => {
 		expect(sentencesOf("Ừ! ... Được.\n😄\n---")).toEqual(["Ừ!", "Được."]);
 	});
 
-	it("câu đầu tiên cắt sớm ở dấu phẩy khi đã đủ 4 từ, để Anna lên tiếng nhanh", () => {
+	it("câu đầu tiên cắt sớm ở dấu phẩy khi đã đủ 4 từ, để Lan lên tiếng nhanh", () => {
 		expect(
 			readStreamed(["Ừ, để mình xem nào, chắc", " được đó, đợi xíu nha."]),
 		).toEqual([["Ừ, để mình xem nào,"], [], ["chắc được đó, đợi xíu nha."]]);

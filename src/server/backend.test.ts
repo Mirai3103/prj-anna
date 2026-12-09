@@ -166,7 +166,7 @@ describe("listConversations", () => {
 		const third = await backend.createConversation();
 
 		await readAll(
-			await backend.sendMessage(first.id, { id: "u1", text: "Chào Anna" }),
+			await backend.sendMessage(first.id, { id: "u1", text: "Chào Lan" }),
 		);
 
 		const list = await backend.listConversations();
@@ -188,11 +188,11 @@ describe("tiêu đề Cuộc trò chuyện", () => {
 		const { id } = await backend.createConversation();
 
 		await readAll(
-			await backend.sendMessage(id, { id: "u1", text: "Chào Anna" }),
+			await backend.sendMessage(id, { id: "u1", text: "Chào Lan" }),
 		);
 
 		const [conversation] = await backend.listConversations();
-		expect(conversation?.title).toBe("Chào Anna");
+		expect(conversation?.title).toBe("Chào Lan");
 	});
 
 	it("tin dài thì cắt ngắn trong 50 ký tự, gộp xuống dòng thành khoảng trắng", async () => {
@@ -202,13 +202,13 @@ describe("tiêu đề Cuộc trò chuyện", () => {
 		await readAll(
 			await backend.sendMessage(id, {
 				id: "u1",
-				text: "Anna ơi,\nhôm nay mình muốn chơi Cờ Tỷ Phú với cả nhà, bạn làm quản trò nhé",
+				text: "Lan ơi,\nhôm nay mình muốn chơi Cờ Tỷ Phú với cả nhà, bạn làm quản trò nhé",
 			}),
 		);
 
 		const [conversation] = await backend.listConversations();
 		expect(conversation?.title).toBe(
-			"Anna ơi, hôm nay mình muốn chơi Cờ Tỷ Phú với cả…",
+			"Lan ơi, hôm nay mình muốn chơi Cờ Tỷ Phú với cả n…",
 		);
 	});
 
@@ -217,24 +217,24 @@ describe("tiêu đề Cuộc trò chuyện", () => {
 		const { id } = await backend.createConversation();
 
 		await readAll(
-			await backend.sendMessage(id, { id: "u1", text: "Chào Anna" }),
+			await backend.sendMessage(id, { id: "u1", text: "Chào Lan" }),
 		);
 		await readAll(
 			await backend.sendMessage(id, { id: "u2", text: "Chơi cờ không?" }),
 		);
 
 		const [conversation] = await backend.listConversations();
-		expect(conversation?.title).toBe("Chào Anna");
+		expect(conversation?.title).toBe("Chào Lan");
 	});
 });
 
 describe("sendMessage", () => {
-	it("stream câu trả lời của Anna và lưu cả tin người dùng lẫn câu trả lời", async () => {
+	it("stream câu trả lời của Lan và lưu cả tin người dùng lẫn câu trả lời", async () => {
 		const { backend } = setup("Chào bạn nha!");
 		const { id } = await backend.createConversation();
 
 		const chunks = await readAll(
-			await backend.sendMessage(id, { id: "u1", text: "Chào Anna" }),
+			await backend.sendMessage(id, { id: "u1", text: "Chào Lan" }),
 		);
 
 		const streamed = chunks
@@ -246,13 +246,13 @@ describe("sendMessage", () => {
 		expect(
 			conversation?.messages.map((m) => ({ role: m.role, text: textOf(m) })),
 		).toEqual([
-			{ role: "user", text: "Chào Anna" },
+			{ role: "user", text: "Chào Lan" },
 			{ role: "assistant", text: "Chào bạn nha!" },
 		]);
 		expect(conversation?.messages[0]?.id).toBe("u1");
 	});
 
-	it("lượt sau gửi persona của Anna và toàn bộ lịch sử cho model", async () => {
+	it("lượt sau gửi persona của Lan và toàn bộ lịch sử cho model", async () => {
 		const { backend, model } = setup("Chào Minh!", "Bạn tên Minh mà.");
 		const { id } = await backend.createConversation();
 
@@ -296,7 +296,7 @@ describe("sendMessage", () => {
 		const { id } = await backend.createConversation();
 
 		const chunks = await readAll(
-			await backend.sendMessage(id, { id: "u1", text: "Chào Anna" }),
+			await backend.sendMessage(id, { id: "u1", text: "Chào Lan" }),
 		);
 
 		expect(chunks.some((chunk) => chunk.type === "error")).toBe(true);
@@ -517,11 +517,11 @@ describe("transcribe", () => {
 
 	it("trả về lời người chơi nói, đã trim, nghe bằng tiếng Việt", async () => {
 		const { backend, stt } = setup();
-		stt.heard = "  Chào Anna, đổ xúc xắc nha \n";
+		stt.heard = "  Chào Lan, đổ xúc xắc nha \n";
 
 		const text = await backend.transcribe(recording());
 
-		expect(text).toBe("Chào Anna, đổ xúc xắc nha");
+		expect(text).toBe("Chào Lan, đổ xúc xắc nha");
 		expect(stt.languages).toEqual(["vi"]);
 	});
 

@@ -5,7 +5,7 @@ import { getBackend } from "#/server/composition.server";
 const MAX_TEXT_LENGTH = 5000;
 
 /**
- * Reads a sentence of Anna's reply aloud. Takes `{ text }` and answers with the encoded audio, or
+ * Reads a sentence of Lan's reply aloud. Takes `{ text }` and answers with the encoded audio, or
  * `204` when the sentence has nothing to say. The TTS key stays here on the server.
  */
 export const Route = createFileRoute("/api/speak")({
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/speak")({
 					console.error("TTS failed:", error);
 					// The client just stays silent; don't leak provider details to it.
 					return Response.json(
-						{ error: "Anna không đọc được thành tiếng lúc này." },
+						{ error: "Lan không đọc được thành tiếng lúc này." },
 						{ status: 502 },
 					);
 				}

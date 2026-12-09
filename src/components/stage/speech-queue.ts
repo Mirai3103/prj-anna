@@ -1,5 +1,5 @@
 /*
- * Anna's sentences, from text to sound: each one is sent to TTS as soon as it is added, a few at
+ * Lan's sentences, from text to sound: each one is sent to TTS as soon as it is added, a few at
  * a time, and played strictly in the order it was added.
  */
 
@@ -66,9 +66,9 @@ export function createSpeechQueue<Audio>({
 						await play(ready, abort.signal);
 					}
 				} catch (error) {
-					// No retry (spec): this sentence is skipped and Anna carries on with the next.
+					// No retry (spec): this sentence is skipped and Lan carries on with the next.
 					if (!abort.signal.aborted) {
-						console.warn(`Anna could not say "${text}":`, error);
+						console.warn(`Lan could not say "${text}":`, error);
 					}
 				}
 			});

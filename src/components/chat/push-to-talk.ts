@@ -13,7 +13,7 @@ const MIC_PROMPT_MS = 500;
 const NOTICE_MS = 5000;
 
 interface PushToTalkOptions {
-	/** The player started talking: Anna falls silent. */
+	/** The player started talking: Lan falls silent. */
 	onStart(): void;
 	/** What the player said, trimmed and never empty. */
 	onTranscript(text: string): void;
@@ -228,7 +228,7 @@ export function usePushToTalk(options: PushToTalkOptions): PushToTalk {
 	};
 }
 
-const NOTHING_HEARD = "Anna chưa nghe rõ. Bạn nói lại nhé.";
+const NOTHING_HEARD = "Lan chưa nghe rõ. Bạn nói lại nhé.";
 
 /** What the player said in `audio`, trimmed; empty when nothing was recognised. */
 async function transcribe(audio: Blob): Promise<string> {
@@ -249,7 +249,7 @@ function releaseMic(press: Press) {
 function micNotice(error: unknown): string {
 	const name = error instanceof DOMException ? error.name : undefined;
 	if (name === "NotAllowedError" || name === "SecurityError") {
-		return "Anna cần quyền dùng micro để nghe bạn. Hãy cho phép micro trong trình duyệt, hoặc cứ nhắn chữ nhé.";
+		return "Lan cần quyền dùng micro để nghe bạn. Hãy cho phép micro trong trình duyệt, hoặc cứ nhắn chữ nhé.";
 	}
 	if (name === "NotFoundError") {
 		return "Không tìm thấy micro nào. Bạn cứ nhắn chữ nhé.";

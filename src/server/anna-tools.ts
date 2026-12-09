@@ -7,7 +7,7 @@ export interface DiceRoll {
 }
 
 /**
- * The tools Anna can call. `random` returns a number in [0, 1) like `Math.random`; it is injected so
+ * The tools Lan can call. `random` returns a number in [0, 1) like `Math.random`; it is injected so
  * tests get fixed rolls.
  */
 export function createAnnaTools({ random }: { random: () => number }) {
@@ -32,7 +32,7 @@ export function createAnnaTools({ random }: { random: () => number }) {
 
 type AnnaTools = ReturnType<typeof createAnnaTools>;
 
-/** A UI message in a Conversation with Anna, typed with her tools' parts. */
+/** A UI message in a Conversation with Lan, typed with her tools' parts. */
 export type AnnaUIMessage = UIMessage<
 	unknown,
 	Record<string, never>,

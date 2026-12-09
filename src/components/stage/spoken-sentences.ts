@@ -1,5 +1,5 @@
 /*
- * Anna starts talking while her reply is still streaming: each sentence goes to TTS as soon as
+ * Lan starts talking while her reply is still streaming: each sentence goes to TTS as soon as
  * it is whole, instead of waiting for the full reply.
  */
 
@@ -16,7 +16,7 @@ export interface ReplyPart {
  * Group 1 is set for a full stop (`.!?…`); otherwise it is a pause (`,;:`).
  */
 const SENTENCE_BREAK = /(?:([.!?…]+)|[,;:]+)["'”’)»\]]*(?=\s)/gu;
-/** The first sentence may end at a pause once it has this many words, so Anna starts sooner. */
+/** The first sentence may end at a pause once it has this many words, so Lan starts sooner. */
 const FIRST_SENTENCE_WORDS = 4;
 /** Any later sentence ends at a pause only once it is this long; a full stop ends it anyway. */
 const LONG_SENTENCE_WORDS = 30;
@@ -45,7 +45,7 @@ export function createSentenceReader() {
 	/** Whether `pending` starts at the beginning of its line, where a code fence can open. */
 	let atLineStart = true;
 	let inCode = false;
-	/** Whether the first sentence is out; until then a pause may end it, so Anna starts sooner. */
+	/** Whether the first sentence is out; until then a pause may end it, so Lan starts sooner. */
 	let firstSentenceCut = false;
 
 	/** Cuts the whole sentences off the front of `text`; returns them and what is left. */

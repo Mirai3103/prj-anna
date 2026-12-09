@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_stage")({
 
 function StageLayout() {
 	const conversations = Route.useLoaderData();
-	// Lives here, not in the chat, so Anna keeps talking while the player switches Conversations.
+	// Lives here, not in the chat, so Lan keeps talking while the player switches Conversations.
 	const { voice, controls } = useAnnaVoiceController();
 	const [menuView, setMenuView] = useState<MobileMenuView | null>(null);
 
@@ -131,7 +131,7 @@ function MobileHeader({
 					size="lg"
 					aria-label="Tắt tiếng"
 					aria-pressed={voice.muted}
-					title={voice.muted ? "Bật tiếng Anna" : "Tắt tiếng Anna"}
+					title={voice.muted ? "Bật tiếng Lan" : "Tắt tiếng Lan"}
 					onClick={() => voice.setMuted(!voice.muted)}
 					className="surface-overlay"
 				>

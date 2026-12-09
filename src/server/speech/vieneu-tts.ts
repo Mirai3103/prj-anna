@@ -10,7 +10,7 @@ export interface VieNeuTextToSpeechOptions {
 
 const SPEECH_URL = "https://api.vieneu.io/api/v1/audio/speech";
 
-/** Pinned so a change of VieNeu's default engine never swaps Anna's voice; voices are per engine. */
+/** Pinned so a change of VieNeu's default engine never swaps Lan's voice; voices are per engine. */
 const ENGINE_MODEL = "vieneu-v4";
 
 /**

@@ -31,7 +31,7 @@ const transcriptResponse = (text: string) => () =>
 
 describe("ElevenLabs Scribe STT", () => {
 	it("gửi audio tới endpoint speech-to-text, với model, tiếng Việt và API key đã cấu hình", async () => {
-		const { stt, requests } = setup(transcriptResponse("Chào Anna"));
+		const { stt, requests } = setup(transcriptResponse("Chào Lan"));
 
 		await stt.transcribe(recording(), { language: "vi" });
 

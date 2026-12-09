@@ -1,5 +1,5 @@
 /*
- * Anna's persona asks for plain spoken text, but models still slip into markdown now and then.
+ * Lan's persona asks for plain spoken text, but models still slip into markdown now and then.
  * Read aloud, `**`, `#` and bullets come out as noise, so they are dropped before TTS and only
  * the words they decorate are kept.
  */

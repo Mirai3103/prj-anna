@@ -8,18 +8,18 @@ export interface AnnaVoice {
 	muted: boolean;
 	setMuted(muted: boolean): void;
 	/**
-	 * Starts reading a new reply aloud, cutting off whatever Anna was saying. Give the reply its
+	 * Starts reading a new reply aloud, cutting off whatever Lan was saying. Give the reply its
 	 * sentences as they become whole. Failures only log: the text is already on screen.
 	 */
 	startReply(): SpokenReply;
 }
 
-/** One reply as Anna reads it aloud. */
+/** One reply as Lan reads it aloud. */
 export interface SpokenReply {
 	/** Says this sentence after the ones given before it. */
 	say(sentence: string): void;
 	/**
-	 * Anna stops reading this reply now and says nothing more of it. Only ever silences this
+	 * Lan stops reading this reply now and says nothing more of it. Only ever silences this
 	 * reply, so a late call cannot cut off a newer one.
 	 */
 	stop(): void;
@@ -29,9 +29,9 @@ export interface SpokenReply {
 const MUTED_STORAGE_KEY = "anna:muted";
 
 /**
- * Owns Anna's voice: fetches each sentence's audio from `/api/speak` and plays them in turn. Use
+ * Owns Lan's voice: fetches each sentence's audio from `/api/speak` and plays them in turn. Use
  * it once, where the Sân khấu lives: give `voice` to the Stage so the mouth follows the audio,
- * and provide `controls` through `AnnaVoiceContext` to whatever decides when Anna speaks.
+ * and provide `controls` through `AnnaVoiceContext` to whatever decides when Lan speaks.
  */
 export function useAnnaVoiceController(): {
 	voice: VoiceLevelSource | null;
@@ -50,7 +50,7 @@ export function useAnnaVoiceController(): {
 		setMutedState(stored);
 	}, []);
 
-	// Leaving the page must not leave Anna talking.
+	// Leaving the page must not leave Lan talking.
 	useEffect(() => () => currentRef.current?.cancel(), []);
 
 	function silence() {
@@ -139,7 +139,7 @@ function storeMuted(muted: boolean) {
 
 export const AnnaVoiceContext = createContext<AnnaVoice | null>(null);
 
-/** Anna's voice controls. Only inside the Stage layout, which provides them. */
+/** Lan's voice controls. Only inside the Stage layout, which provides them. */
 export function useAnnaVoice(): AnnaVoice {
 	const voice = use(AnnaVoiceContext);
 	if (!voice)
