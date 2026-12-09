@@ -53,6 +53,7 @@ export function createGoogleSpeechToText({
 						encoding,
 						sampleRateHertz: OPUS_SAMPLE_RATE_HZ,
 						languageCode: LANGUAGE_TAGS[language] ?? language,
+						enableAutomaticPunctuation: true,
 						model: modelId,
 					},
 					audio: {

@@ -54,6 +54,7 @@ describe("Google Speech-to-Text", () => {
 				encoding: "WEBM_OPUS",
 				sampleRateHertz: 48000,
 				languageCode: "vi-VN",
+				enableAutomaticPunctuation: true,
 				model: "latest_short",
 			},
 			audio: { content: AUDIO_BASE64 },
