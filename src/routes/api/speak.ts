@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { TTS_PROVIDER_HEADER } from "#/lib/speech-preferences";
 import { getBackend } from "#/server/composition.server";
 
 /** Longest text the endpoint reads aloud: far beyond a sentence, which is all the client sends. */
@@ -6,7 +7,9 @@ const MAX_TEXT_LENGTH = 5000;
 
 /**
  * Reads a sentence of Lan's reply aloud. Takes `{ text }` and answers with the encoded audio, or
- * `204` when the sentence has nothing to say. The TTS key stays here on the server.
+ * `204` when the sentence has nothing to say. The player's TTS pick arrives in
+ * `TTS_PROVIDER_HEADER`; the default provider reads when it is missing or unusable. The TTS key
+ * stays here on the server.
  */
 export const Route = createFileRoute("/api/speak")({
 	server: {
@@ -21,7 +24,10 @@ export const Route = createFileRoute("/api/speak")({
 				}
 
 				try {
-					const audio = await getBackend().speak(text);
+					const audio = await getBackend().speak(
+						text,
+						request.headers.get(TTS_PROVIDER_HEADER),
+					);
 					if (!audio) return new Response(null, { status: 204 });
 					return new Response(audio, {
 						headers: {

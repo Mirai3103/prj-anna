@@ -1,4 +1,9 @@
-import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	useNavigate,
+	useParams,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { anna } from "#/character/anna";
 import {
@@ -20,6 +25,7 @@ import { Button } from "#/components/ui/button";
 import {
 	CloseIcon,
 	MenuIcon,
+	SettingsIcon,
 	SpeakerIcon,
 	SpeakerOffIcon,
 } from "#/components/ui/icons";
@@ -61,6 +67,7 @@ function StageLayout() {
 					{/* Lets clicks through to the Stage around the sidebar, or below it once collapsed. */}
 					<div className="pointer-events-none absolute inset-y-3 left-3 hidden flex-col items-start *:pointer-events-auto md:flex">
 						<ConversationSidebar conversations={conversations} />
+						<SettingsButton className="mt-2" />
 					</div>
 
 					{menuView && (
@@ -141,6 +148,7 @@ function MobileHeader({
 						<SpeakerIcon className="size-5" />
 					)}
 				</Button>
+				<SettingsButton size="lg" />
 				<Button
 					variant="ghost"
 					shape="circle"
@@ -184,5 +192,29 @@ function MobileHeader({
 				</div>
 			)}
 		</header>
+	);
+}
+
+/** Opens the settings page, over the Stage. */
+function SettingsButton({
+	size = "md",
+	className,
+}: {
+	size?: "md" | "lg";
+	className?: string;
+}) {
+	const navigate = useNavigate();
+	return (
+		<Button
+			variant="ghost"
+			shape="circle"
+			size={size}
+			aria-label="Cài đặt"
+			title="Cài đặt"
+			onClick={() => void navigate({ to: "/settings" })}
+			className={cx("surface-overlay", className)}
+		>
+			<SettingsIcon className="size-5" />
+		</Button>
 	);
 }

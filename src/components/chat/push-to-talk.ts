@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { speechProviderHeader } from "#/lib/speech-preferences";
 
 /** Recording: the mic is on. Transcribing: released, waiting for the words. */
 export type PushToTalkState = "idle" | "recording" | "transcribing";
@@ -234,7 +235,7 @@ const NOTHING_HEARD = "Lan chưa nghe rõ. Bạn nói lại nhé.";
 async function transcribe(audio: Blob): Promise<string> {
 	const response = await fetch("/api/transcribe", {
 		method: "POST",
-		headers: { "Content-Type": audio.type },
+		headers: { "Content-Type": audio.type, ...speechProviderHeader("stt") },
 		body: audio,
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);

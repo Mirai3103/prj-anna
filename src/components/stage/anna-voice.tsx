@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useRef, useState } from "react";
+import { speechProviderHeader } from "#/lib/speech-preferences";
 import type { VoiceLevelSource } from "./lip-sync";
 import { createSpeechQueue, type SpeechQueue } from "./speech-queue";
 import { decodeVoice, playVoice } from "./voice-playback";
@@ -113,7 +114,10 @@ async function fetchVoice(
 ): Promise<AudioBuffer | null> {
 	const response = await fetch("/api/speak", {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
+		headers: {
+			"Content-Type": "application/json",
+			...speechProviderHeader("tts"),
+		},
 		body: JSON.stringify({ text }),
 		signal,
 	});

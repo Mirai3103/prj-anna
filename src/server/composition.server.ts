@@ -11,6 +11,10 @@ import { createElevenLabsSpeechToText } from "./speech/elevenlabs-stt";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
 import { createGeminiSpeechToText } from "./speech/gemini-stt";
 import { createGoogleSpeechToText } from "./speech/google-stt";
+import {
+	createSpeechServices,
+	type SpeechServices,
+} from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
 import { createVieNeuTextToSpeech } from "./speech/vieneu-tts";
@@ -39,8 +43,8 @@ function buildBackend(): Backend {
 			model: llm.chatModel(env.LLM_MODEL),
 			middleware: reasoningMiddleware(process.env.LLM_REASONING),
 		}),
-		stt: buildSpeechService("STT_PROVIDER", STT_PROVIDERS, env.STT_PROVIDER),
-		tts: buildSpeechService("TTS_PROVIDER", TTS_PROVIDERS, env.TTS_PROVIDER),
+		stt: buildSpeechServices("STT_PROVIDER", STT_PROVIDERS, env.STT_PROVIDER),
+		tts: buildSpeechServices("TTS_PROVIDER", TTS_PROVIDERS, env.TTS_PROVIDER),
 		db: createDb(env.DATABASE_URL),
 		random: Math.random,
 		now: () => new Date(),
@@ -65,20 +69,24 @@ function reasoningMiddleware(
 
 /** A speech service adapter: the env vars it needs, and how to build it from them. */
 interface Provider<Service> {
+	/** What the settings page calls it. */
+	label: string;
 	env: readonly string[];
 	create(env: Record<string, string>): Service;
 }
 
 function provider<const Key extends string, Service>(
+	label: string,
 	env: readonly Key[],
 	create: (env: Record<Key, string>) => Service,
 ): Provider<Service> {
-	return { env, create: create as Provider<Service>["create"] };
+	return { label, env, create: create as Provider<Service>["create"] };
 }
 
 /** Every TTS adapter, by its `TTS_PROVIDER` name. A new service only needs an entry here. */
 const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
 	elevenlabs: provider(
+		"ElevenLabs",
 		["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "ELEVENLABS_TTS_MODEL"],
 		(env) =>
 			createElevenLabsTextToSpeech({
@@ -88,7 +96,7 @@ const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
 				fetch: globalThis.fetch,
 			}),
 	),
-	vieneu: provider(["VIENEU_API_KEY", "VIENEU_VOICE_ID"], (env) =>
+	vieneu: provider("VieNeu", ["VIENEU_API_KEY", "VIENEU_VOICE_ID"], (env) =>
 		createVieNeuTextToSpeech({
 			apiKey: env.VIENEU_API_KEY,
 			voiceId: env.VIENEU_VOICE_ID,
@@ -99,40 +107,66 @@ const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
 
 /** Every STT adapter, by its `STT_PROVIDER` name. A new service only needs an entry here. */
 const STT_PROVIDERS: Record<string, Provider<SpeechToText>> = {
-	elevenlabs: provider(["ELEVENLABS_API_KEY", "ELEVENLABS_STT_MODEL"], (env) =>
-		createElevenLabsSpeechToText({
-			apiKey: env.ELEVENLABS_API_KEY,
-			modelId: env.ELEVENLABS_STT_MODEL,
-			fetch: globalThis.fetch,
-		}),
+	elevenlabs: provider(
+		"ElevenLabs Scribe",
+		["ELEVENLABS_API_KEY", "ELEVENLABS_STT_MODEL"],
+		(env) =>
+			createElevenLabsSpeechToText({
+				apiKey: env.ELEVENLABS_API_KEY,
+				modelId: env.ELEVENLABS_STT_MODEL,
+				fetch: globalThis.fetch,
+			}),
 	),
-	google: provider(["GOOGLE_STT_API_KEY", "GOOGLE_STT_MODEL"], (env) =>
-		createGoogleSpeechToText({
-			apiKey: env.GOOGLE_STT_API_KEY,
-			modelId: env.GOOGLE_STT_MODEL,
-			fetch: globalThis.fetch,
-		}),
+	google: provider(
+		"Google Cloud Speech-to-Text",
+		["GOOGLE_STT_API_KEY", "GOOGLE_STT_MODEL"],
+		(env) =>
+			createGoogleSpeechToText({
+				apiKey: env.GOOGLE_STT_API_KEY,
+				modelId: env.GOOGLE_STT_MODEL,
+				fetch: globalThis.fetch,
+			}),
 	),
-	gemini: provider(["GEMINI_STT_API_KEY", "GEMINI_STT_MODEL"], (env) =>
-		createGeminiSpeechToText({
-			apiKey: env.GEMINI_STT_API_KEY,
-			modelId: env.GEMINI_STT_MODEL,
-			fetch: globalThis.fetch,
-		}),
+	gemini: provider(
+		"Gemini Transcribe",
+		["GEMINI_STT_API_KEY", "GEMINI_STT_MODEL"],
+		(env) =>
+			createGeminiSpeechToText({
+				apiKey: env.GEMINI_STT_API_KEY,
+				modelId: env.GEMINI_STT_MODEL,
+				fetch: globalThis.fetch,
+			}),
 	),
 };
 
-/** The adapter `name` picks from `providers`, built from the env vars it needs. */
-function buildSpeechService<Service>(
+/**
+ * Every adapter in `providers`, for the player to pick between. `defaultName` (the env var
+ * `variable`) must be configured, and a missing env var of it stops the server at startup. The
+ * others are offered only when all their env vars are set.
+ */
+function buildSpeechServices<Service>(
 	variable: string,
 	providers: Record<string, Provider<Service>>,
-	name: string,
-): Service {
-	const chosen = providers[name];
-	if (!chosen) {
+	defaultName: string,
+): SpeechServices<Service> {
+	if (!providers[defaultName]) {
 		throw new Error(
-			`${variable} không hỗ trợ "${name}". Chọn một trong: ${Object.keys(providers).join(", ")}.`,
+			`${variable} không hỗ trợ "${defaultName}". Chọn một trong: ${Object.keys(providers).join(", ")}.`,
 		);
 	}
-	return chosen.create(readEnv(process.env, chosen.env));
+	return createSpeechServices({
+		defaultId: defaultName,
+		providers: Object.entries(providers).map(([id, entry]) => ({
+			id,
+			label: entry.label,
+			service:
+				id === defaultName || isConfigured(entry)
+					? entry.create(readEnv(process.env, entry.env))
+					: null,
+		})),
+	});
+}
+
+function isConfigured(entry: Provider<unknown>): boolean {
+	return entry.env.every((key) => process.env[key]?.trim());
 }

@@ -9,6 +9,7 @@ import {
 	createBackend,
 	MAX_STEPS_PER_TURN,
 } from "./backend";
+import { createSpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
 
@@ -29,8 +30,14 @@ function setupWithModel(
 	const stt = fakeSpeechToText();
 	const backend = createBackend({
 		model,
-		stt,
-		tts,
+		stt: createSpeechServices({
+			defaultId: "fake",
+			providers: [{ id: "fake", label: "Fake", service: stt }],
+		}),
+		tts: createSpeechServices({
+			defaultId: "fake",
+			providers: [{ id: "fake", label: "Fake", service: tts }],
+		}),
 		db: createDb(":memory:"),
 		random,
 		now: tickingClock(),
@@ -530,5 +537,100 @@ describe("transcribe", () => {
 		stt.heard = " ";
 
 		expect(await backend.transcribe(recording())).toBe("");
+	});
+});
+
+describe("chọn provider giọng nói", () => {
+	/** Hai provider cho mỗi loại; `second` là cái người chơi chọn thay mặc định. */
+	function setupTwoProviders() {
+		const heardBy: string[] = [];
+		const spokenBy: string[] = [];
+		const sttOf = (id: string): SpeechToText => ({
+			async transcribe() {
+				heardBy.push(id);
+				return id;
+			},
+		});
+		const ttsOf = (id: string): TextToSpeech => ({
+			async synthesize() {
+				spokenBy.push(id);
+				return new Blob([id], { type: "audio/mpeg" });
+			},
+		});
+		const backend = createBackend({
+			model: new MockLanguageModelV4({ doStream: [] }),
+			stt: createSpeechServices({
+				defaultId: "first",
+				providers: [
+					{ id: "first", label: "First", service: sttOf("first") },
+					{ id: "second", label: "Second", service: sttOf("second") },
+					{ id: "third", label: "Third", service: null },
+				],
+			}),
+			tts: createSpeechServices({
+				defaultId: "first",
+				providers: [
+					{ id: "first", label: "First", service: ttsOf("first") },
+					{ id: "second", label: "Second", service: ttsOf("second") },
+				],
+			}),
+			db: createDb(":memory:"),
+			random: Math.random,
+			now: tickingClock(),
+		});
+		return { backend, heardBy, spokenBy };
+	}
+
+	const recording = () => new Blob(["webm"], { type: "audio/webm" });
+
+	it("nghe bằng provider người chơi chọn, không chọn thì dùng mặc định", async () => {
+		const { backend, heardBy } = setupTwoProviders();
+
+		await backend.transcribe(recording(), "second");
+		await backend.transcribe(recording());
+
+		expect(heardBy).toEqual(["second", "first"]);
+	});
+
+	it("đọc bằng provider người chơi chọn", async () => {
+		const { backend, spokenBy } = setupTwoProviders();
+
+		await backend.speak("Chào bạn", "second");
+		await backend.speak("Chào bạn");
+
+		expect(spokenBy).toEqual(["second", "first"]);
+	});
+
+	it("provider lạ hoặc chưa cấu hình thì dùng mặc định", async () => {
+		const { backend, heardBy, spokenBy } = setupTwoProviders();
+
+		await backend.transcribe(recording(), "third");
+		await backend.transcribe(recording(), "nope");
+		await backend.speak("Chào bạn", "nope");
+
+		expect(heardBy).toEqual(["first", "first"]);
+		expect(spokenBy).toEqual(["first"]);
+	});
+
+	it("báo cho giao diện các provider có thể chọn và cái mặc định", () => {
+		const { backend } = setupTwoProviders();
+
+		expect(backend.speechSettings()).toEqual({
+			stt: {
+				defaultId: "first",
+				options: [
+					{ id: "first", label: "First", available: true },
+					{ id: "second", label: "Second", available: true },
+					{ id: "third", label: "Third", available: false },
+				],
+			},
+			tts: {
+				defaultId: "first",
+				options: [
+					{ id: "first", label: "First", available: true },
+					{ id: "second", label: "Second", available: true },
+				],
+			},
+		});
 	});
 });

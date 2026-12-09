@@ -12,15 +12,16 @@ import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
 import { speakableText } from "./speech/speakable-text";
+import type { SpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
 
 export interface BackendDeps {
 	model: LanguageModel;
 	/** Hears what the player says by push-to-talk. */
-	stt: SpeechToText;
+	stt: SpeechServices<SpeechToText>;
 	/** Reads Lan's replies aloud. */
-	tts: TextToSpeech;
+	tts: SpeechServices<TextToSpeech>;
 	db: Db;
 	/** Randomness for tools such as `roll_dice`, in [0, 1) like `Math.random`. */
 	random: () => number;
@@ -199,20 +200,32 @@ export function createBackend({
 		/**
 		 * A sentence of Lan's reply read aloud, as encoded audio. Markdown is stripped so it is
 		 * never read out; `null` when nothing is left to say, and the TTS service is not called.
+		 * `provider` is the player's pick; the default one reads when it is missing or unusable.
 		 */
-		async speak(text: string): Promise<Blob | null> {
+		async speak(text: string, provider?: string | null): Promise<Blob | null> {
 			const spoken = speakableText(text);
 			if (!spoken) return null;
-			return tts.synthesize(spoken);
+			return tts.pick(provider).synthesize(spoken);
 		},
 
 		/**
 		 * What the player said in a push-to-talk recording, trimmed. An empty string when nothing was
-		 * recognised: the client decides what to do about it.
+		 * recognised: the client decides what to do about it. `provider` is the player's pick; the
+		 * default one listens when it is missing or unusable.
 		 */
-		async transcribe(audio: Blob): Promise<string> {
-			const text = await stt.transcribe(audio, { language: PLAYER_LANGUAGE });
+		async transcribe(audio: Blob, provider?: string | null): Promise<string> {
+			const text = await stt
+				.pick(provider)
+				.transcribe(audio, { language: PLAYER_LANGUAGE });
 			return text.trim();
+		},
+
+		/** The speech providers the player can pick between, and which is the default. */
+		speechSettings() {
+			return {
+				stt: { options: stt.options, defaultId: stt.defaultId },
+				tts: { options: tts.options, defaultId: tts.defaultId },
+			};
 		},
 	};
 }
