@@ -37,6 +37,7 @@ describe(".env.example", () => {
 				"GEMINI_STT_API_KEY",
 				"GEMINI_STT_MODEL",
 				"OPENAI_STT_API_KEY",
+				"FPT_STT_API_KEY",
 				"DATABASE_URL",
 			]),
 		);
@@ -51,5 +52,6 @@ describe(".env.example", () => {
 		expect(keys.get("GOOGLE_STT_API_KEY")).toBe("");
 		expect(keys.get("GEMINI_STT_API_KEY")).toBe("");
 		expect(keys.get("OPENAI_STT_API_KEY")).toBe("");
+		expect(keys.get("FPT_STT_API_KEY")).toBe("");
 	});
 });

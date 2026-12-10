@@ -9,6 +9,8 @@ import { type Backend, createBackend } from "./backend";
 import { readEnv, readServerEnv } from "./server-env";
 import { createElevenLabsSpeechToText } from "./speech/elevenlabs-stt";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
+import { createFfmpegTranscoder } from "./speech/ffmpeg-audio";
+import { createFptSpeechToText } from "./speech/fpt-stt";
 import { createGeminiSpeechToText } from "./speech/gemini-stt";
 import { createGoogleSpeechToText } from "./speech/google-stt";
 import { createOpenAISpeechToText } from "./speech/openai-stt";
@@ -142,6 +144,13 @@ const STT_PROVIDERS: Record<string, Provider<SpeechToText>> = {
 		createOpenAISpeechToText({
 			apiKey: env.OPENAI_STT_API_KEY,
 			fetch: globalThis.fetch,
+		}),
+	),
+	fpt: provider("FPT Software", ["FPT_STT_API_KEY"], (env) =>
+		createFptSpeechToText({
+			apiKey: env.FPT_STT_API_KEY,
+			fetch: globalThis.fetch,
+			transcoder: createFfmpegTranscoder(),
 		}),
 	),
 };

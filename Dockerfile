@@ -25,6 +25,9 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000
 
+# ffmpeg: the FPT STT adapter re-wraps WebM/MP4 recordings into formats its gateway reads
+RUN apt-get update  && apt-get install -y --no-install-recommends ffmpeg  && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/.output ./.output
 # Migration folder: resolved from process.cwd() on startup
 COPY --from=build /app/drizzle ./drizzle
