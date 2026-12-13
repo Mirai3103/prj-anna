@@ -14,118 +14,93 @@ export type MessageBlock =
 	| { kind: "tool"; key: string; card: ToolCardView };
 
 type AnnaMessagePart = AnnaUIMessage["parts"][number];
+type CompletedCard = Omit<ToolCardView, "pending">;
 
-function isPendingToolState(state: string): boolean {
-	return state === "input-streaming" || state === "input-available";
+type ToolPartShape<Output> =
+	| { toolCallId: string; state: "output-available"; output: Output }
+	| { toolCallId: string; state: "input-streaming" | "input-available" }
+	| { toolCallId: string; state: string };
+
+/** Gom khung xử lý trạng thái đang chạy / hoàn tất để mỗi tool chỉ cần mô tả nhãn và kết quả. */
+function resolveToolCard<Output>(
+	part: ToolPartShape<Output>,
+	pending: { icon: string; label: string },
+	formatOutput: (output: Output) => CompletedCard,
+): { key: string; card: ToolCardView } | null {
+	if (part.state === "output-available" && "output" in part) {
+		return {
+			key: part.toolCallId,
+			card: { ...formatOutput(part.output), pending: false },
+		};
+	}
+	if (part.state === "input-streaming" || part.state === "input-available") {
+		return {
+			key: part.toolCallId,
+			card: { ...pending, pending: true },
+		};
+	}
+	return null;
 }
 
 /**
- * Ánh xạ một tool part của AI SDK sang thẻ tóm tắt gọn cho khung chat.
+ * Ánh xạ một tool part của AI SDK sang thẻ tóm tắt gọn cho khung trò chuyện.
  * Các tool mới ở những ticket sau (#11–#13) chỉ cần bổ sung nhánh ở đây.
  */
 export function toolCardOfPart(
 	part: AnnaMessagePart,
 ): { key: string; card: ToolCardView } | null {
 	switch (part.type) {
-		case "tool-roll_dice": {
-			if (part.state === "output-available") {
-				return {
-					key: part.toolCallId,
-					card: {
-						icon: "🎲",
-						label: `Đổ xúc xắc: ${part.output.dice[0]} + ${part.output.dice[1]} = ${part.output.total}`,
-						pending: false,
-					},
-				};
-			}
-			if (isPendingToolState(part.state)) {
-				return {
-					key: part.toolCallId,
-					card: {
-						icon: "🎲",
-						label: "Đang đổ xúc xắc…",
-						pending: true,
-					},
-				};
-			}
-			return null;
-		}
+		case "tool-roll_dice":
+			return resolveToolCard(
+				part,
+				{ icon: "🎲", label: "Đang đổ xúc xắc…" },
+				(output) => ({
+					icon: "🎲",
+					label: `Đổ xúc xắc: ${output.dice[0]} + ${output.dice[1]} = ${output.total}`,
+				}),
+			);
 
-		case "tool-start_match": {
-			if (part.state === "output-available") {
-				if (part.output.ok) {
+		case "tool-start_match":
+			return resolveToolCard(
+				part,
+				{ icon: "🏁", label: "Đang khởi tạo Ván chơi…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể khởi tạo Ván chơi",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
 					const duration =
-						part.output.durationMinutes === null
+						output.durationMinutes === null
 							? "Không giới hạn"
-							: `${part.output.durationMinutes} phút`;
+							: `${output.durationMinutes} phút`;
 					return {
-						key: part.toolCallId,
-						card: {
-							icon: "🏁",
-							label: `Bắt đầu Ván chơi (${part.output.players.length} Người chơi)`,
-							detail: `${part.output.players.join(", ")} · ${part.output.startingCash} tỏi · ${duration}`,
-							pending: false,
-						},
-					};
-				}
-				return {
-					key: part.toolCallId,
-					card: {
-						icon: "⚠️",
-						label: "Không thể khởi tạo Ván chơi",
-						detail: part.output.error,
-						pending: false,
-						tone: "warning",
-					},
-				};
-			}
-			if (isPendingToolState(part.state)) {
-				return {
-					key: part.toolCallId,
-					card: {
 						icon: "🏁",
-						label: "Đang khởi tạo Ván chơi…",
-						pending: true,
-					},
-				};
-			}
-			return null;
-		}
-
-		case "tool-get_game_state": {
-			if (part.state === "output-available") {
-				if (part.output.hasMatch && part.output.match) {
-					return {
-						key: part.toolCallId,
-						card: {
-							icon: "📋",
-							label: "Tra cứu trạng thái Ván chơi",
-							detail: `${part.output.match.players.length} Người chơi · ${part.output.match.ownedHouseCount}/${part.output.match.totalHouses} nhà`,
-							pending: false,
-						},
+						label: `Bắt đầu Ván chơi (${output.players.length} Người chơi)`,
+						detail: `${output.players.join(", ")} · ${output.startingCash} tỏi · ${duration}`,
 					};
-				}
-				return {
-					key: part.toolCallId,
-					card: {
-						icon: "📋",
-						label: "Chưa có Ván chơi nào",
-						pending: false,
-					},
-				};
-			}
-			if (isPendingToolState(part.state)) {
-				return {
-					key: part.toolCallId,
-					card: {
-						icon: "📋",
-						label: "Đang xem trạng thái Ván chơi…",
-						pending: true,
-					},
-				};
-			}
-			return null;
-		}
+				},
+			);
+
+		case "tool-get_game_state":
+			return resolveToolCard(
+				part,
+				{ icon: "📋", label: "Đang xem trạng thái Ván chơi…" },
+				(output) =>
+					output.hasMatch && output.match
+						? {
+								icon: "📋",
+								label: "Tra cứu trạng thái Ván chơi",
+								detail: `${output.match.players.length} Người chơi · ${output.match.ownedHouseCount}/${output.match.totalHouses} nhà`,
+							}
+						: {
+								icon: "📋",
+								label: "Chưa có Ván chơi nào",
+							},
+			);
 
 		default:
 			return null;

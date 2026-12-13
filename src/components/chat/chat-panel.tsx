@@ -170,8 +170,8 @@ export function ChatPanel({
 			className={cx(
 				"absolute inset-x-0 bottom-0 z-20 flex animate-slide-up-and-fade flex-col",
 				showMessages && mobileMenuTop,
-				// Other phone menu tabs (history, match) take the screen; wider screens show all panels.
-				menu.view !== null && menu.view !== "chat" && "max-md:hidden",
+				// The Conversation list takes the phone screen; only wider screens show both.
+				menu.view === "history" && "max-md:hidden",
 				"md:surface-panel md:inset-y-3 md:right-3 md:left-auto md:w-[min(24rem,calc(100%-1.5rem))] md:rounded-xl",
 				className,
 			)}

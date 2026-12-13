@@ -3,7 +3,7 @@ import { createSentenceReader } from "#/components/stage/spoken-sentences";
 import type { AnnaUIMessage } from "#/server/anna-tools";
 import { blocksOf } from "./tool-cards";
 
-describe("ánh xạ thẻ tóm tắt tool trong khung chat", () => {
+describe("ánh xạ thẻ tóm tắt tool trong khung trò chuyện", () => {
 	it("hiển thị trạng thái đang chạy và hoàn tất cho roll_dice, start_match và get_game_state", () => {
 		const pendingMessage: AnnaUIMessage = {
 			id: "m-pending",

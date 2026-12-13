@@ -30,19 +30,66 @@ export function computeRemainingMs(
 	return Math.max(0, totalMs - computeEffectiveElapsedMs(match, nowMs));
 }
 
-/** Trả về danh sách chỉ số ô nhà mà một Người chơi đang sở hữu (tăng dần). */
+/** Liệt kê toàn bộ ô Đất câu hỏi hợp lệ đang có chủ sở hữu, sắp xếp theo chỉ số ô tăng dần. */
+export function listOwnedProperties(
+	properties: Readonly<Record<string, string>>,
+): FullPropertySummary[] {
+	const owned: FullPropertySummary[] = [];
+	for (const [tileKey, owner] of Object.entries(properties)) {
+		const tileIndex = Number(tileKey);
+		const tile = getTile(tileIndex);
+		if (tile?.kind === "property") {
+			owned.push({
+				tile: tile.index,
+				name: tile.name,
+				price: tile.price,
+				rent: tile.rent,
+				resale: tile.resale,
+				owner,
+			});
+		}
+	}
+	return owned.sort((a, b) => a.tile - b.tile);
+}
+
+/** Trả về danh sách chỉ số ô Đất câu hỏi hợp lệ mà một Người chơi đang sở hữu (tăng dần). */
 export function ownedTilesOf(
 	properties: Readonly<Record<string, string>>,
 	playerName: string,
 ): number[] {
-	const tiles: number[] = [];
-	for (const [tileKey, owner] of Object.entries(properties)) {
-		if (owner === playerName) {
-			const tileIndex = Number(tileKey);
-			if (Number.isInteger(tileIndex)) tiles.push(tileIndex);
-		}
+	return listOwnedProperties(properties)
+		.filter((property) => property.owner === playerName)
+		.map((property) => property.tile);
+}
+
+function buildSnapshotBase(match: MatchState, nowMs: number) {
+	const ownedProperties = listOwnedProperties(match.properties);
+	const tilesByOwner = new Map<string, number[]>();
+	for (const property of ownedProperties) {
+		const list = tilesByOwner.get(property.owner);
+		if (list) list.push(property.tile);
+		else tilesByOwner.set(property.owner, [property.tile]);
 	}
-	return tiles.sort((a, b) => a - b);
+
+	return {
+		status: match.status,
+		durationMinutes: match.durationMinutes,
+		elapsedMs: computeEffectiveElapsedMs(match, nowMs),
+		remainingMs: computeRemainingMs(match, nowMs),
+		timerRunning: match.timerRunning,
+		ownedHouseCount: ownedProperties.length,
+		totalHouses: TOTAL_PROPERTY_TILES,
+		ownedProperties,
+		playersWithContext: match.players.map((player) => {
+			const ownedTiles = tilesByOwner.get(player.name) ?? [];
+			return {
+				player,
+				tileName: getTile(player.tile)?.name ?? `Ô ${player.tile}`,
+				houses: ownedTiles.length,
+				ownedTiles,
+			};
+		}),
+	};
 }
 
 /** Xây bản tóm tắt gọn trạng thái Ván chơi để đính kèm kết quả mọi tool cập nhật state (ADR-0005). */
@@ -50,25 +97,22 @@ export function buildCompactSnapshot(
 	match: MatchState,
 	nowMs: number,
 ): CompactMatchSnapshot {
-	const elapsedMs = computeEffectiveElapsedMs(match, nowMs);
-	const remainingMs = computeRemainingMs(match, nowMs);
-	const ownedHouseCount = Object.keys(match.properties).length;
-
+	const base = buildSnapshotBase(match, nowMs);
 	return {
-		status: match.status,
-		durationMinutes: match.durationMinutes,
-		elapsedMs,
-		remainingMs,
-		timerRunning: match.timerRunning,
-		ownedHouseCount,
-		totalHouses: TOTAL_PROPERTY_TILES,
-		players: match.players.map((player) => ({
+		status: base.status,
+		durationMinutes: base.durationMinutes,
+		elapsedMs: base.elapsedMs,
+		remainingMs: base.remainingMs,
+		timerRunning: base.timerRunning,
+		ownedHouseCount: base.ownedHouseCount,
+		totalHouses: base.totalHouses,
+		players: base.playersWithContext.map(({ player, tileName, houses }) => ({
 			name: player.name,
 			tile: player.tile,
-			tileName: getTile(player.tile)?.name ?? `Ô ${player.tile}`,
+			tileName,
 			cash: player.cash,
 			debt: player.debt,
-			houses: ownedTilesOf(match.properties, player.name).length,
+			houses,
 			bankrupt: player.bankrupt,
 			inSchool: player.inSchool,
 			challengeStreak: player.challengeStreak,
@@ -84,48 +128,28 @@ export function buildFullMatchSnapshot(
 	match: MatchState,
 	nowMs: number,
 ): FullMatchSnapshot {
-	const elapsedMs = computeEffectiveElapsedMs(match, nowMs);
-	const remainingMs = computeRemainingMs(match, nowMs);
-	const ownedProperties: FullPropertySummary[] = [];
-
-	for (const [tileKey, owner] of Object.entries(match.properties)) {
-		const tileIndex = Number(tileKey);
-		const tile = getTile(tileIndex);
-		if (tile?.kind === "property") {
-			ownedProperties.push({
-				tile: tile.index,
-				name: tile.name,
-				price: tile.price,
-				rent: tile.rent,
-				resale: tile.resale,
-				owner,
-			});
-		}
-	}
-	ownedProperties.sort((a, b) => a.tile - b.tile);
-
+	const base = buildSnapshotBase(match, nowMs);
 	return {
-		status: match.status,
+		status: base.status,
 		startingCash: match.startingCash,
-		durationMinutes: match.durationMinutes,
-		elapsedMs,
-		remainingMs,
-		timerRunning: match.timerRunning,
+		durationMinutes: base.durationMinutes,
+		elapsedMs: base.elapsedMs,
+		remainingMs: base.remainingMs,
+		timerRunning: base.timerRunning,
 		timerStartedAt: match.timerStartedAt,
 		createdAt: match.createdAt,
 		finishedAt: match.finishedAt,
-		ownedHouseCount: ownedProperties.length,
-		totalHouses: TOTAL_PROPERTY_TILES,
-		players: match.players.map((player) => {
-			const ownedTiles = ownedTilesOf(match.properties, player.name);
-			return {
+		ownedHouseCount: base.ownedHouseCount,
+		totalHouses: base.totalHouses,
+		players: base.playersWithContext.map(
+			({ player, tileName, houses, ownedTiles }) => ({
 				...player,
-				tileName: getTile(player.tile)?.name ?? `Ô ${player.tile}`,
-				houses: ownedTiles.length,
+				tileName,
+				houses,
 				ownedTiles,
-			};
-		}),
-		ownedProperties,
+			}),
+		),
+		ownedProperties: base.ownedProperties,
 		activeSteal: match.activeSteal,
 		qaHistory: match.qaHistory,
 		rankings: match.rankings,

@@ -1,107 +1,16 @@
-import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { anna } from "#/character/anna";
-import { createDb } from "#/db";
 import { conversations } from "#/db/schema";
-import { createBackend, MAX_STEPS_PER_TURN } from "./backend";
-import { createSpeechServices } from "./speech/speech-services";
-import type { SpeechToText } from "./speech/speech-to-text";
-import type { TextToSpeech } from "./speech/text-to-speech";
-
-const mockUsage = {
-	inputTokens: {
-		total: 1,
-		noCache: 1,
-		cacheRead: undefined,
-		cacheWrite: undefined,
-	},
-	outputTokens: { total: 1, text: 1, reasoning: undefined },
-};
-
-function textStream(text: string) {
-	return simulateReadableStream<LanguageModelV4StreamPart>({
-		chunks: [
-			{ type: "text-start", id: "t" },
-			{ type: "text-delta", id: "t", delta: text },
-			{ type: "text-end", id: "t" },
-			{
-				type: "finish",
-				finishReason: { unified: "stop", raw: "stop" },
-				usage: mockUsage,
-			},
-		],
-	});
-}
-
-function toolCallStream(
-	toolCallId: string,
-	toolName: string,
-	input: Record<string, unknown>,
-) {
-	return simulateReadableStream<LanguageModelV4StreamPart>({
-		chunks: [
-			{
-				type: "tool-call",
-				toolCallId,
-				toolName,
-				input: JSON.stringify(input),
-			},
-			{
-				type: "finish",
-				finishReason: { unified: "tool-calls", raw: "tool_calls" },
-				usage: mockUsage,
-			},
-		],
-	});
-}
-
-async function readAll<T>(stream: ReadableStream<T>): Promise<T[]> {
-	const chunks: T[] = [];
-	for await (const chunk of stream) chunks.push(chunk);
-	return chunks;
-}
-
-function setupBackend(
-	model: MockLanguageModelV4,
-	options: {
-		random?: () => number;
-		now?: () => Date;
-	} = {},
-) {
-	let clockMs = Date.UTC(2026, 0, 1, 10, 0, 0);
-	const defaultNow = () => {
-		clockMs += 1_000;
-		return new Date(clockMs);
-	};
-	const db = createDb(":memory:");
-	const stt: SpeechToText = {
-		async transcribe() {
-			return "";
-		},
-	};
-	const tts: TextToSpeech = {
-		async synthesize(text) {
-			return new Blob([text], { type: "audio/mpeg" });
-		},
-	};
-	const backend = createBackend({
-		model,
-		stt: createSpeechServices({
-			defaultId: "fake",
-			providers: [{ id: "fake", label: "Fake", service: stt }],
-		}),
-		tts: createSpeechServices({
-			defaultId: "fake",
-			providers: [{ id: "fake", label: "Fake", service: tts }],
-		}),
-		db,
-		random: options.random ?? (() => 0.5),
-		now: options.now ?? defaultNow,
-	});
-	return { backend, db, model };
-}
+import { MAX_STEPS_PER_TURN } from "./backend";
+import { loadMatch } from "./match-engine";
+import {
+	readAll,
+	setupBackend,
+	textStream,
+	toolCallStream,
+} from "./test-helpers";
 
 describe("nền tảng Ván chơi qua seam Backend", () => {
 	it("Cuộc trò chuyện chưa bắt đầu ván hoạt động bình thường và trả về match là null", async () => {
@@ -482,6 +391,8 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 		// Deleting a Conversation cascades to its Match row via foreign key.
 		await db.delete(conversations).where(eq(conversations.id, first.id));
 		expect(await backend.getConversation(first.id)).toBeNull();
+		expect(await loadMatch(db, first.id)).toBeNull();
+		expect(await loadMatch(db, second.id)).not.toBeNull();
 		const secondLoaded = await backend.getConversation(second.id);
 		expect(secondLoaded?.match?.startingCash).toBe(12);
 	});
