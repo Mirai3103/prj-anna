@@ -19,3 +19,15 @@ _Avoid_: Canvas, viewport
 **Quản trò (Game Master)**:
 Vai mà Nhân vật đảm nhận khi điều phối một ván board game: giữ luật, trả lời câu hỏi, thực hiện hành động game.
 _Avoid_: Host, MC, dealer
+
+**Ván chơi (Match)**:
+Trạng thái và diễn biến của một trận board game gắn với tối đa một **Cuộc trò chuyện**.
+_Avoid_: Game session, trận đấu, bàn chơi
+
+**Người chơi (Player)**:
+Thành viên tham gia trên bàn cờ của một **Ván chơi**, sở hữu vị trí ô, tiền, nợ, nhà và thẻ riêng.
+_Avoid_: User, thí sinh, nhân vật
+
+**Người điều phối (Operator)**:
+Người trực tiếp tương tác với **Quản trò** thay mặt cả bàn để tường thuật diễn biến của **Ván chơi**.
+_Avoid_: Admin, trọng tài, thư ký
