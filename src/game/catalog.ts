@@ -14,6 +14,10 @@ export const START_TILE = 0;
 export const SCHOOL_TILE = 10;
 export const TOTAL_PROPERTY_TILES = 27;
 export const MAX_DEBT_BEFORE_BANKRUPTCY = 9;
+export const CHALLENGE_STREAK_TARGET = 5;
+export const CHALLENGE_STREAK_BONUS = 3;
+export const CHALLENGE_PENALTY = 3;
+export const SCHOOL_TUITION_COST = 5;
 export const DEFAULT_STARTING_CASH = 10;
 export const DEFAULT_DURATION_MINUTES = 20;
 export const MIN_PLAYERS = 2;
@@ -547,11 +551,28 @@ export function drawCatalogQuestion({
 /** Suy đoán hiệu ứng chuẩn từ tên thẻ Hỗ trợ (kể cả thẻ giấy ngoài đời được nhập tự do). */
 export function inferSupportCardEffect(name: string): SupportCardEffect {
 	const normalized = normalizeVietnamese(name);
-	if (normalized.includes("ra truong")) return "free_school_escape";
+	if (normalized.includes("ra truong") || normalized.includes("thoat truong")) {
+		return "free_school_escape";
+	}
 	if (normalized.includes("mien") && normalized.includes("thue")) {
 		return "rent_waiver";
 	}
 	if (normalized.includes("nhan doi")) return "double_question_reward";
 	if (normalized.includes("doi cau hoi")) return "swap_question";
 	return "custom";
+}
+
+/** Tra cứu thẻ Hỗ trợ trong bộ mẫu theo mã hoặc tên (không phân biệt dấu và hoa thường). */
+export function findCatalogSupportCard(query: string): SupportCardEntry | null {
+	const trimmed = query.trim();
+	if (!trimmed) return null;
+	const lower = trimmed.toLocaleLowerCase("vi-VN");
+	const normalized = normalizeVietnamese(trimmed);
+	return (
+		SUPPORT_DECK.find(
+			(card) =>
+				card.id.toLocaleLowerCase("vi-VN") === lower ||
+				normalizeVietnamese(card.name) === normalized,
+		) ?? null
+	);
 }

@@ -125,14 +125,14 @@ export async function saveMatch(
 		});
 }
 
-type MatchLoadFailure = {
+export type MatchLoadFailure = {
 	ok: false;
 	error: string;
 	snapshot?: CompactMatchSnapshot;
 };
 
 /** Nạp Ván chơi đang hoạt động; từ chối sạch nếu chưa có Ván chơi hoặc Ván chơi đã kết thúc. */
-async function loadActiveMatch(
+export async function loadActiveMatch(
 	db: Db,
 	conversationId: string,
 	nowMs: number,
@@ -157,7 +157,7 @@ async function loadActiveMatch(
 }
 
 /** Nạp Ván chơi đang hoạt động cùng một Người chơi còn thi đấu (chưa phá sản). */
-async function loadActivePlayer(
+export async function loadActivePlayer(
 	db: Db,
 	conversationId: string,
 	rawPlayerName: string,
