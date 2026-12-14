@@ -1,5 +1,12 @@
+import type { QuestionDifficulty } from "#/game/types";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage } from "#/server/anna-tools";
+
+const DIFFICULTY_TEXT: Record<QuestionDifficulty, string> = {
+	easy: "Dễ",
+	medium: "Vừa",
+	hard: "Khó",
+};
 
 export interface ToolCardView {
 	icon: string;
@@ -100,6 +107,158 @@ export function toolCardOfPart(
 								icon: "📋",
 								label: "Chưa có Ván chơi nào",
 							},
+			);
+
+		case "tool-record_move_and_tile":
+			return resolveToolCard(
+				part,
+				{ icon: "🚶", label: "Đang ghi nhận di chuyển…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể ghi nhận di chuyển",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					const details: string[] = [];
+					if (output.startPayout) {
+						details.push(`Qua Ô 0 (+${output.startPayout.totalCollected} tỏi)`);
+					}
+					if (output.rentPayment) {
+						details.push(
+							output.rentPayment.paid
+								? `Trả thuê ${output.rentPayment.amount} tỏi cho ${output.rentPayment.owner}`
+								: `Thiếu ${output.rentPayment.shortfall} tỏi tiền thuê cho ${output.rentPayment.owner}`,
+						);
+					}
+					if (details.length === 0 && output.warnings.length > 0) {
+						details.push(output.warnings[0] ?? "");
+					}
+					return {
+						icon: "🚶",
+						label: `${output.player} → Ô ${output.toTile} (${output.tile.name})`,
+						...(details.length > 0 ? { detail: details.join(" · ") } : {}),
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-draw_question":
+			return resolveToolCard(
+				part,
+				{ icon: "🃏", label: "Đang rút câu hỏi…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể rút câu hỏi",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					const details: string[] = [];
+					if (output.tile !== null) {
+						details.push(
+							output.tileName
+								? `Ô ${output.tile} (${output.tileName})`
+								: `Ô ${output.tile}`,
+						);
+					}
+					details.push(`Thưởng ${output.reward} tỏi`);
+					return {
+						icon: "🃏",
+						label: `Rút câu hỏi mức ${DIFFICULTY_TEXT[output.difficulty]} (${output.theme})`,
+						detail: details.join(" · "),
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-record_question_result":
+			return resolveToolCard(
+				part,
+				{ icon: "❓", label: "Đang ghi nhận hỏi–đáp…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể ghi nhận hỏi–đáp",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					const diffLabel = DIFFICULTY_TEXT[output.difficulty];
+					const details: string[] = [`Ô ${output.tile} (${output.tileName})`];
+					if (output.move?.startPayout) {
+						details.push(
+							`Qua Ô 0 (+${output.move.startPayout.totalCollected} tỏi)`,
+						);
+					}
+					if (output.move?.rentPayment) {
+						details.push(
+							output.move.rentPayment.paid
+								? `Trả thuê ${output.move.rentPayment.amount} tỏi`
+								: `Thiếu ${output.move.rentPayment.shortfall} tỏi tiền thuê`,
+						);
+					}
+					if (output.correct) {
+						if (output.purchaseOption?.unowned) {
+							details.push(
+								output.purchaseOption.affordable
+									? `Đủ tiền mua nhà (${output.purchaseOption.price} tỏi)`
+									: `Chưa đủ mua nhà (giá ${output.purchaseOption.price} tỏi)`,
+							);
+						}
+					} else if (output.sentToSchool) {
+						details.push("Sai đủ 3 mức → vào Trường học (Ô 10)");
+					} else {
+						details.push("Mở quyền cướp câu hỏi");
+					}
+					const warnTone = output.warnings.length > 0 || output.sentToSchool;
+					return {
+						icon: output.correct ? "✅" : "❌",
+						label: output.correct
+							? `${output.player} trả lời đúng (${diffLabel}, +${output.reward} tỏi)`
+							: `${output.player} trả lời sai (${diffLabel})`,
+						detail: details.join(" · "),
+						...(warnTone ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-resolve_steal":
+			return resolveToolCard(
+				part,
+				{ icon: "⚡", label: "Đang xử lý cướp câu hỏi…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể cướp câu hỏi",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					const diffLabel = DIFFICULTY_TEXT[output.difficulty];
+					if (!output.correct) {
+						return {
+							icon: "⚡",
+							label: `${output.stealer} cướp câu chưa đúng`,
+							detail: "Câu hỏi vẫn đang mở quyền cướp",
+						};
+					}
+					const details = [`Câu ${diffLabel} của ${output.originalPlayer}`];
+					if (output.escapedSchool) {
+						details.push("Ra khỏi Trường học");
+					}
+					return {
+						icon: "⚡",
+						label: `${output.stealer} cướp câu thành công (+${output.reward} tỏi)`,
+						detail: details.join(" · "),
+					};
+				},
 			);
 
 		default:
