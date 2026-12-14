@@ -16,6 +16,7 @@ function setup() {
 	>();
 	const playing: { audio: string; end(): void; signal: AbortSignal }[] = [];
 	const played: string[] = [];
+	const playedTexts: string[] = [];
 
 	const queue = createSpeechQueue<string>({
 		synthesize(text, signal) {
@@ -23,8 +24,9 @@ function setup() {
 			requests.set(text, request);
 			return request.promise;
 		},
-		play(audio, signal) {
+		play(audio, signal, text) {
 			played.push(audio);
+			playedTexts.push(text);
 			const done = settable<void>();
 			playing.push({ audio, end: () => done.resolve(), signal });
 			return done.promise;
@@ -52,6 +54,7 @@ function setup() {
 		},
 		playing: () => playing.at(-1),
 		played,
+		playedTexts,
 	};
 }
 
@@ -141,6 +144,28 @@ describe("createSpeechQueue", () => {
 		expect(requested()).toEqual(["Một.", "Hai.", "Ba."]);
 		expect(played).toEqual(["audio of Một."]);
 		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
+	});
+
+	it("truyền đúng câu đang phát vào play theo thứ tự, bỏ qua câu lỗi hoặc rỗng", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const { queue, requests, arrive, fail, finishPlaying, playedTexts } =
+			setup();
+		queue.add("Một.");
+		queue.add("**");
+		queue.add("Hai.");
+		queue.add("Ba.");
+
+		await arrive("Một.");
+		expect(playedTexts).toEqual(["Một."]);
+
+		requests.get("**")?.resolve(null);
+		await settle();
+		await fail("Hai.");
+		await arrive("Ba.");
+		await finishPlaying();
+
+		expect(playedTexts).toEqual(["Một.", "Ba."]);
 		warn.mockRestore();
 	});
 });

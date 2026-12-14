@@ -9,6 +9,8 @@ interface StageProps {
 	character: Character;
 	/** The Character's voice while it speaks, `null` when silent. Its loudness moves the mouth. */
 	voice: VoiceLevelSource | null;
+	/** The sentence currently being spoken aloud, or `null` when silent. */
+	speakingText?: string | null;
 	className?: string;
 }
 
@@ -16,7 +18,12 @@ interface StageProps {
  * Sân khấu: the full-screen area where the Character stands. Every other control floats over it.
  * Renders the Character's Live2D model with idle motions and volume-based lip-sync.
  */
-export function Stage({ character, voice, className }: StageProps) {
+export function Stage({
+	character,
+	voice,
+	speakingText,
+	className,
+}: StageProps) {
 	const hostRef = useRef<HTMLDivElement>(null);
 	const voiceRef = useRef(voice);
 	const [status, setStatus] = useState<"loading" | "ready" | "error">(
@@ -73,6 +80,7 @@ export function Stage({ character, voice, className }: StageProps) {
 			)}
 		>
 			<div ref={hostRef} className="absolute inset-0" />
+			{speakingText && <SpeechBubble text={speakingText} />}
 			{status !== "ready" && (
 				<div className="pointer-events-none absolute inset-0 flex items-center justify-center">
 					<p className="animate-fade-in text-sm font-medium text-primary-700/70">
@@ -83,5 +91,21 @@ export function Stage({ character, voice, className }: StageProps) {
 				</div>
 			)}
 		</section>
+	);
+}
+
+/** Live subtitle pill shown on the Stage while the Character is speaking aloud. */
+function SpeechBubble({ text }: { text: string }) {
+	return (
+		<div
+			aria-hidden="true"
+			className="pointer-events-none absolute inset-x-3 bottom-22 flex justify-center md:right-[25.5rem] md:bottom-6 md:left-4 lg:left-[19.5rem]"
+		>
+			<div className="surface-overlay min-w-0 max-w-[min(28rem,100%)] animate-fade-in rounded-2xl px-4 py-2.5 text-center shadow-sm">
+				<p className="line-clamp-4 text-sm leading-relaxed font-medium break-words text-primary-950 sm:text-base">
+					{text}
+				</p>
+			</div>
+		</div>
 	);
 }
