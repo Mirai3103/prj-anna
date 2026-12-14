@@ -375,6 +375,196 @@ export function toolCardOfPart(
 				},
 			);
 
+		case "tool-resolve_challenge":
+			return resolveToolCard(
+				part,
+				{ icon: "🎯", label: "Đang xử lý Ô Thử thách…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể xử lý Ô Thử thách",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					if (output.action === "draw") {
+						return {
+							icon: "🎯",
+							label: `Rút thẻ Thử thách cho ${output.player}`,
+							...(output.card ? { detail: output.card.name } : {}),
+							...(output.warnings.length > 0
+								? { tone: "warning" as const }
+								: {}),
+						};
+					}
+					if (output.action === "completed") {
+						if (output.streakBonusAwarded) {
+							return {
+								icon: "🎉",
+								label: `${output.player} hoàn thành ${output.streakTarget} Thử thách liên tiếp (+${output.cashDelta} tỏi)`,
+								detail: `Đặt lại chuỗi về 0 · Tiền mặt: ${output.playerCash} tỏi`,
+								...(output.warnings.length > 0
+									? { tone: "warning" as const }
+									: {}),
+							};
+						}
+						return {
+							icon: "🎯",
+							label: `${output.player} hoàn thành Thử thách (chuỗi ${output.streak}/${output.streakTarget})`,
+							...(output.challengeName ? { detail: output.challengeName } : {}),
+							...(output.warnings.length > 0
+								? { tone: "warning" as const }
+								: {}),
+						};
+					}
+					const verb = output.action === "refused" ? "từ chối" : "thất bại";
+					if (!output.paidPenalty) {
+						return {
+							icon: "⚠️",
+							label: `${output.player} ${verb} Thử thách (thiếu ${output.shortfall} tỏi)`,
+							detail: "Đặt lại chuỗi về 0 · Cần bán nhà hoặc vay Ngân hàng",
+							tone: "warning",
+						};
+					}
+					return {
+						icon: "🎯",
+						label: `${output.player} ${verb} Thử thách (−${output.penaltyAmount} tỏi)`,
+						detail: `Đặt lại chuỗi về 0 · Tiền mặt: ${output.playerCash} tỏi`,
+						tone: "warning",
+					};
+				},
+			);
+
+		case "tool-manage_support_card":
+			return resolveToolCard(
+				part,
+				{ icon: "🎴", label: "Đang cập nhật thẻ Hỗ trợ…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể cập nhật thẻ Hỗ trợ",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					if (output.action === "draw" || output.action === "add") {
+						const verb = output.action === "draw" ? "rút" : "nhận";
+						return {
+							icon: "🎴",
+							label: `${output.player} ${verb} thẻ Hỗ trợ: ${output.card.name}`,
+							detail: `Túi đồ hiện có ${output.remainingCards.length} thẻ`,
+							...(output.warnings.length > 0
+								? { tone: "warning" as const }
+								: {}),
+						};
+					}
+					const details: string[] = [];
+					if (output.escapedSchool) details.push("Ra khỏi Trường học");
+					if (output.cashDelta > 0) details.push(`+${output.cashDelta} tỏi`);
+					details.push(`Còn ${output.remainingCards.length} thẻ`);
+					return {
+						icon: "✨",
+						label: `${output.player} dùng thẻ: ${output.card.name}`,
+						detail: details.join(" · "),
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-resolve_school_escape":
+			return resolveToolCard(
+				part,
+				{ icon: "🏫", label: "Đang xử lý ra Trường học…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể ra Trường học",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					if (output.method === "tuition") {
+						return {
+							icon: "🏫",
+							label: `${output.player} đóng ${output.tuitionPaid} tỏi học phí ra Trường học`,
+							detail: `Tiền mặt còn ${output.playerCash} tỏi`,
+						};
+					}
+					if (output.method === "support_card") {
+						return {
+							icon: "🏫",
+							label: `${output.player} dùng thẻ ra Trường học miễn phí`,
+							...(output.usedCard ? { detail: output.usedCard.name } : {}),
+							...(output.warnings.length > 0
+								? { tone: "warning" as const }
+								: {}),
+						};
+					}
+					const diceText = output.dice
+						? `${output.dice[0]} + ${output.dice[1]} = ${output.diceTotal}`
+						: "";
+					if (!output.escaped) {
+						return {
+							icon: "🏫",
+							label: `${output.player} tung ${diceText} — chưa ra được Trường học`,
+							detail: "Cần đôi 1 hoặc đôi 6 · Ở lại Ô 10",
+							tone: "warning",
+						};
+					}
+					const details: string[] = [];
+					if (output.move) {
+						details.push(
+							`→ Ô ${output.move.toTile} (${output.move.tile.name})`,
+						);
+						if (output.move.startPayout) {
+							details.push(
+								`Qua Ô 0 (+${output.move.startPayout.totalCollected} tỏi)`,
+							);
+						}
+						if (output.move.rentPayment) {
+							details.push(
+								output.move.rentPayment.paid
+									? `Trả thuê ${output.move.rentPayment.amount} tỏi cho ${output.move.rentPayment.owner}`
+									: `Thiếu ${output.move.rentPayment.shortfall} tỏi tiền thuê`,
+							);
+						}
+					}
+					return {
+						icon: "🎲",
+						label: `${output.player} tung đôi ${output.dice?.[0] ?? ""} (${diceText}) ra Trường học`,
+						...(details.length > 0 ? { detail: details.join(" · ") } : {}),
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-adjust_game_state":
+			return resolveToolCard(
+				part,
+				{ icon: "🛠️", label: "Đang điều chỉnh trạng thái Ván chơi…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể điều chỉnh trạng thái",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					return {
+						icon: "🛠️",
+						label: `Điều chỉnh trạng thái: ${output.reason}`,
+						...(output.changes.length > 0
+							? { detail: output.changes.join(" · ") }
+							: {}),
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
 		default:
 			return null;
 	}

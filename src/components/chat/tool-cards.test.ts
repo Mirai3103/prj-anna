@@ -955,4 +955,320 @@ describe("ánh xạ thẻ tóm tắt tool trong khung trò chuyện", () => {
 			"Chúc mừng Minh thắng Ván chơi hôm nay nha!",
 		]);
 	});
+
+	it("hiển thị trạng thái đang chạy và hoàn tất cho các tool Thử thách, thẻ Hỗ trợ, ra Trường học và chỉnh tay trạng thái", () => {
+		const emptySnapshot = {
+			status: "active" as const,
+			durationMinutes: 20,
+			elapsedMs: 0,
+			remainingMs: 20 * 60_000,
+			timerRunning: true,
+			ownedHouseCount: 0,
+			totalHouses: 27,
+			players: [],
+			activeSteal: null,
+		};
+
+		const pending: AnnaUIMessage = {
+			id: "m-special-pending",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-resolve_challenge",
+					toolCallId: "sp1",
+					state: "input-available",
+					input: { player: "Minh", action: "completed" },
+				},
+				{
+					type: "tool-manage_support_card",
+					toolCallId: "sp2",
+					state: "input-streaming",
+					input: { player: "Minh", action: "draw" },
+				},
+				{
+					type: "tool-resolve_school_escape",
+					toolCallId: "sp3",
+					state: "input-available",
+					input: { player: "Minh", method: "dice" },
+				},
+				{
+					type: "tool-adjust_game_state",
+					toolCallId: "sp4",
+					state: "input-available",
+					input: { reason: "Sửa vị trí" },
+				},
+			],
+		};
+
+		expect(blocksOf(pending)).toEqual([
+			{
+				kind: "tool",
+				key: "sp1",
+				card: {
+					icon: "🎯",
+					label: "Đang xử lý Ô Thử thách…",
+					pending: true,
+				},
+			},
+			{
+				kind: "tool",
+				key: "sp2",
+				card: {
+					icon: "🎴",
+					label: "Đang cập nhật thẻ Hỗ trợ…",
+					pending: true,
+				},
+			},
+			{
+				kind: "tool",
+				key: "sp3",
+				card: {
+					icon: "🏫",
+					label: "Đang xử lý ra Trường học…",
+					pending: true,
+				},
+			},
+			{
+				kind: "tool",
+				key: "sp4",
+				card: {
+					icon: "🛠️",
+					label: "Đang điều chỉnh trạng thái Ván chơi…",
+					pending: true,
+				},
+			},
+		]);
+
+		const completed: AnnaUIMessage = {
+			id: "m-special-done",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-resolve_challenge",
+					toolCallId: "s1",
+					state: "output-available",
+					input: { player: "Minh", action: "completed" },
+					output: {
+						ok: true,
+						action: "completed",
+						player: "Minh",
+						card: null,
+						challengeName: "Kể nhanh đặc sản xứ Quảng",
+						previousStreak: 4,
+						streak: 0,
+						streakTarget: 5,
+						streakBonusAwarded: true,
+						penaltyAmount: 0,
+						paidPenalty: false,
+						shortfall: 0,
+						cashDelta: 3,
+						playerCash: 13,
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-resolve_challenge",
+					toolCallId: "s2",
+					state: "output-available",
+					input: { player: "Vy", action: "refused" },
+					output: {
+						ok: true,
+						action: "refused",
+						player: "Vy",
+						card: null,
+						challengeName: null,
+						previousStreak: 2,
+						streak: 0,
+						streakTarget: 5,
+						streakBonusAwarded: false,
+						penaltyAmount: 3,
+						paidPenalty: false,
+						shortfall: 1,
+						cashDelta: 0,
+						playerCash: 2,
+						warnings: ["Vy không đủ tiền mặt."],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-manage_support_card",
+					toolCallId: "s3",
+					state: "output-available",
+					input: { player: "Minh", action: "use", cardId: "sup-escape" },
+					output: {
+						ok: true,
+						action: "use",
+						player: "Minh",
+						card: {
+							id: "sup-escape",
+							name: "Thẻ Ra Trường Miễn Phí",
+							effect: "free_school_escape",
+						},
+						cardDescription: "Ra Trường học miễn phí.",
+						escapedSchool: true,
+						effectApplied: "free_school_escape",
+						cashDelta: 0,
+						playerCash: 13,
+						remainingCards: [],
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-resolve_school_escape",
+					toolCallId: "s4",
+					state: "output-available",
+					input: { player: "Vy", method: "dice", dice: [6, 6] },
+					output: {
+						ok: true,
+						method: "dice",
+						player: "Vy",
+						escaped: true,
+						tuitionPaid: 0,
+						playerCash: 10,
+						usedCard: null,
+						dice: [6, 6],
+						diceTotal: 12,
+						move: {
+							fromTile: 10,
+							toTile: 22,
+							passedStart: false,
+							tile: {
+								index: 22,
+								kind: "property",
+								name: "Bãi biển Sa Huỳnh",
+								theme: "Di sản",
+								price: 8,
+								rent: 3,
+								resale: 5,
+								owner: null,
+							},
+							startPayout: null,
+							rentPayment: null,
+							warnings: [],
+							endGameSignals: [],
+						},
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-resolve_school_escape",
+					toolCallId: "s5",
+					state: "output-available",
+					input: { player: "Minh", method: "dice", dice: [3, 4] },
+					output: {
+						ok: true,
+						method: "dice",
+						player: "Minh",
+						escaped: false,
+						tuitionPaid: 0,
+						playerCash: 10,
+						usedCard: null,
+						dice: [3, 4],
+						diceTotal: 7,
+						move: null,
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-adjust_game_state",
+					toolCallId: "s6",
+					state: "output-available",
+					input: { reason: "Sửa vị trí nhầm" },
+					output: {
+						ok: true,
+						reason: "Sửa vị trí nhầm",
+						changes: ["Minh → Ô 14", "Ô 4 → Vy"],
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{ type: "text", text: "Lan đã cập nhật xong hết rồi nha!" },
+			],
+		};
+
+		expect(blocksOf(completed)).toEqual([
+			{
+				kind: "tool",
+				key: "s1",
+				card: {
+					icon: "🎉",
+					label: "Minh hoàn thành 5 Thử thách liên tiếp (+3 tỏi)",
+					detail: "Đặt lại chuỗi về 0 · Tiền mặt: 13 tỏi",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "s2",
+				card: {
+					icon: "⚠️",
+					label: "Vy từ chối Thử thách (thiếu 1 tỏi)",
+					detail: "Đặt lại chuỗi về 0 · Cần bán nhà hoặc vay Ngân hàng",
+					pending: false,
+					tone: "warning",
+				},
+			},
+			{
+				kind: "tool",
+				key: "s3",
+				card: {
+					icon: "✨",
+					label: "Minh dùng thẻ: Thẻ Ra Trường Miễn Phí",
+					detail: "Ra khỏi Trường học · Còn 0 thẻ",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "s4",
+				card: {
+					icon: "🎲",
+					label: "Vy tung đôi 6 (6 + 6 = 12) ra Trường học",
+					detail: "→ Ô 22 (Bãi biển Sa Huỳnh)",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "s5",
+				card: {
+					icon: "🏫",
+					label: "Minh tung 3 + 4 = 7 — chưa ra được Trường học",
+					detail: "Cần đôi 1 hoặc đôi 6 · Ở lại Ô 10",
+					pending: false,
+					tone: "warning",
+				},
+			},
+			{
+				kind: "tool",
+				key: "s6",
+				card: {
+					icon: "🛠️",
+					label: "Điều chỉnh trạng thái: Sửa vị trí nhầm",
+					detail: "Minh → Ô 14 · Ô 4 → Vy",
+					pending: false,
+				},
+			},
+			{
+				kind: "text",
+				key: "t6",
+				text: "Lan đã cập nhật xong hết rồi nha!",
+			},
+		]);
+
+		const reader = createSentenceReader();
+		expect(reader.read(completed.parts, { ended: true })).toEqual([
+			"Lan đã cập nhật xong hết rồi nha!",
+		]);
+	});
 });
