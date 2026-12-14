@@ -669,6 +669,27 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 					}),
 				},
 				{ stream: textStream("Ván chơi kết thúc, An giành quán quân!") },
+				{
+					stream: toolCallStream("c-move-after-end", "record_move_and_tile", {
+						player: "An",
+						steps: 3,
+					}),
+				},
+				{
+					stream: toolCallStream("c-qa-after-end", "record_question_result", {
+						player: "An",
+						difficulty: "easy",
+						question: "Câu hỏi sau khi hết ván?",
+						playerAnswer: "Đáp án",
+						correct: true,
+					}),
+				},
+				{
+					stream: toolCallStream("c-steal-after-end", "resolve_steal", {
+						stealer: "Bình",
+					}),
+				},
+				{ stream: textStream("Ván chơi đã khép lại rồi nha.") },
 			],
 		});
 		const { backend, db } = setupBackend(model, { now });
@@ -795,6 +816,24 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 			output: { ok: false },
 		});
 
+		const postFinishChunks = await readAll(
+			await backend.sendMessage(id, {
+				id: "u3",
+				text: "Thử di chuyển, trả lời và cướp câu sau khi đã kết thúc",
+			}),
+		);
+		expect(findToolOutput(postFinishChunks, "c-move-after-end")).toMatchObject({
+			output: { ok: false },
+		});
+		expect(findToolOutput(postFinishChunks, "c-qa-after-end")).toMatchObject({
+			output: { ok: false },
+		});
+		expect(findToolOutput(postFinishChunks, "c-steal-after-end")).toMatchObject(
+			{
+				output: { ok: false },
+			},
+		);
+
 		const conv = await backend.getConversation(id);
 		expect(conv?.match?.status).toBe("finished");
 		expect(conv?.match?.timerRunning).toBe(false);
@@ -802,6 +841,8 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 		expect(conv?.match?.finishedAt).not.toBeNull();
 		expect(conv?.match?.elapsedMs).toBeGreaterThanOrEqual(5 * 60_000);
 		expect(conv?.match?.activeSteal).toBeNull();
+		expect(conv?.match?.qaHistory).toHaveLength(0);
+		expect(conv?.match?.players.find((p) => p.name === "An")?.tile).toBe(0);
 		expect(conv?.match?.rankings?.map((r) => [r.rank, r.name])).toEqual([
 			[1, "An"],
 			[2, "Bình"],
@@ -828,7 +869,13 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 				},
 				{ stream: textStream("Ván 15 phút bắt đầu.") },
 				{
-					// Khi đồng hồ đã vượt 15 phút, giao dịch vẫn báo tín hiệu time_expired
+					// Khi đồng hồ đã vượt 15 phút, cả di chuyển lẫn giao dịch đều báo tín hiệu time_expired
+					stream: toolCallStream("c-move-late", "record_move_and_tile", {
+						player: "Hùng",
+						targetTile: 1,
+					}),
+				},
+				{
 					stream: toolCallStream("c-buy-late", "trade_property", {
 						player: "Hùng",
 						action: "buy",
@@ -878,6 +925,13 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 				text: "Hùng mua nốt ô 1 rồi kết thúc vì hết giờ",
 			}),
 		);
+
+		expect(findToolOutput(chunks, "c-move-late")).toMatchObject({
+			output: {
+				ok: true,
+				endGameSignals: [{ reason: "time_expired" }],
+			},
+		});
 
 		expect(findToolOutput(chunks, "c-buy-late")).toMatchObject({
 			output: {

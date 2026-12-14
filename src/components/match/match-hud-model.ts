@@ -1,6 +1,7 @@
 import { getTile, TOTAL_PROPERTY_TILES } from "#/game/catalog";
 import {
 	computeEffectiveElapsedMs,
+	computeMatchRankings,
 	computeRemainingMs,
 	listOwnedProperties,
 } from "#/game/match-helpers";
@@ -156,42 +157,6 @@ function tileNameOf(index: number): string {
 	return getTile(index)?.name ?? `Ô ${index}`;
 }
 
-function computeFallbackRankings(match: MatchState): PlayerRanking[] {
-	const ownedProperties = listOwnedProperties(match.properties);
-	const statsByOwner = new Map<string, { houses: number; value: number }>();
-	for (const property of ownedProperties) {
-		const prev = statsByOwner.get(property.owner) ?? { houses: 0, value: 0 };
-		statsByOwner.set(property.owner, {
-			houses: prev.houses + 1,
-			value: prev.value + property.price,
-		});
-	}
-
-	const entries = match.players.map((player) => {
-		const stats = statsByOwner.get(player.name) ?? { houses: 0, value: 0 };
-		return {
-			name: player.name,
-			houses: stats.houses,
-			cash: player.cash,
-			debt: player.debt,
-			propertyValue: stats.value,
-			netWorth: player.cash + stats.value - player.debt,
-			bankrupt: player.bankrupt,
-		};
-	});
-
-	entries.sort((a, b) => {
-		if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
-		if (b.houses !== a.houses) return b.houses - a.houses;
-		return b.netWorth - a.netWorth;
-	});
-
-	return entries.map((entry, index) => ({
-		rank: index + 1,
-		...entry,
-	}));
-}
-
 function summarizeSupportCards(
 	cards: readonly HeldSupportCard[],
 ): SupportCardSummary[] {
@@ -269,7 +234,7 @@ export function buildMatchHudView(
 
 	const rankings =
 		match.status === "finished"
-			? (match.rankings ?? computeFallbackRankings(match))
+			? (match.rankings ?? computeMatchRankings(match))
 			: null;
 
 	return {

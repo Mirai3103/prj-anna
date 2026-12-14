@@ -233,6 +233,7 @@ export function applyPlayerMove(
 	match: MatchState,
 	player: PlayerState,
 	input: MovePlayerInput,
+	nowMs?: number,
 ): { ok: true; move: AppliedMoveResult } | { ok: false; error: string } {
 	const fromTile = player.tile;
 	const resolved = resolveMoveDestination(fromTile, input);
@@ -341,7 +342,7 @@ export function applyPlayerMove(
 			startPayout,
 			rentPayment,
 			warnings,
-			endGameSignals: detectEndGameSignals(match),
+			endGameSignals: detectEndGameSignals(match, nowMs),
 		},
 	};
 }
