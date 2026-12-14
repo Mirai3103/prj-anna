@@ -9,7 +9,7 @@ export interface SpeechQueueOptions<Audio> {
 	/** Turns a sentence into audio ready to play; `null` when there is nothing to say. */
 	synthesize(text: string, signal: AbortSignal): Promise<Audio | null>;
 	/** Plays the audio; resolves when it ends. Stops early once `signal` aborts. */
-	play(audio: Audio, signal: AbortSignal): Promise<void>;
+	play(audio: Audio, signal: AbortSignal, text: string): Promise<void>;
 }
 
 /** TTS requests in flight at once: enough to keep ahead of playback, gentle on the TTS service. */
@@ -63,7 +63,7 @@ export function createSpeechQueue<Audio>({
 				try {
 					const ready = await audio.promise;
 					if (ready !== null && !abort.signal.aborted) {
-						await play(ready, abort.signal);
+						await play(ready, abort.signal, text);
 					}
 				} catch (error) {
 					// No retry (spec): this sentence is skipped and Lan carries on with the next.
