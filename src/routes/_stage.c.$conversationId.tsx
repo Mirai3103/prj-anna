@@ -22,10 +22,11 @@ function ConversationPage() {
 			key={conversation.id}
 			conversationId={conversation.id}
 			initialMessages={conversation.messages}
-			// A saved message can retitle the Conversation and moves it to the top of the list.
+			// A saved turn can retitle/reorder the Conversation and mutate Match state for the live HUD.
 			onConversationChange={() =>
 				router.invalidate({
-					filter: (match) => match.routeId === StageRoute.id,
+					filter: (match) =>
+						match.routeId === StageRoute.id || match.routeId === Route.id,
 				})
 			}
 		/>

@@ -1,5 +1,4 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import type { UIMessage } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { anna } from "#/character/anna";
@@ -12,140 +11,24 @@ import {
 import { createSpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
+import {
+	readAll,
+	rollDiceCall,
+	sequence,
+	setupBackend,
+	setupWithReplies,
+	textOf,
+	textStream,
+	tickingClock,
+} from "./test-helpers";
 
-/** A Backend on a fresh in-memory database, with a model that streams `replies` in turn. */
-function setup(...replies: string[]) {
-	return setupWithModel(
-		new MockLanguageModelV4({
-			doStream: replies.map((reply) => ({ stream: textStream(reply) })),
-		}),
-	);
-}
+const setup = setupWithReplies;
 
 function setupWithModel(
 	model: MockLanguageModelV4,
 	random: () => number = Math.random,
 ) {
-	const tts = fakeTextToSpeech();
-	const stt = fakeSpeechToText();
-	const backend = createBackend({
-		model,
-		stt: createSpeechServices({
-			defaultId: "fake",
-			providers: [{ id: "fake", label: "Fake", service: stt }],
-		}),
-		tts: createSpeechServices({
-			defaultId: "fake",
-			providers: [{ id: "fake", label: "Fake", service: tts }],
-		}),
-		db: createDb(":memory:"),
-		random,
-		now: tickingClock(),
-	});
-	return { backend, model, stt, tts };
-}
-
-/** A TextToSpeech that records what it was asked to read and answers with a fixed clip. */
-function fakeTextToSpeech() {
-	const spoken: string[] = [];
-	const tts: TextToSpeech & { spoken: string[] } = {
-		spoken,
-		async synthesize(text) {
-			spoken.push(text);
-			return new Blob([`audio of ${text}`], { type: "audio/mpeg" });
-		},
-	};
-	return tts;
-}
-
-/**
- * A SpeechToText that hears `heard` in whatever it is given, and records the language it was
- * asked to listen for.
- */
-function fakeSpeechToText() {
-	const stt: SpeechToText & { heard: string; languages: string[] } = {
-		heard: "",
-		languages: [],
-		async transcribe(_audio, { language }) {
-			stt.languages.push(language);
-			return stt.heard;
-		},
-	};
-	return stt;
-}
-
-/** A clock that moves forward one second on every reading, so saves never share a timestamp. */
-function tickingClock() {
-	let time = Date.UTC(2026, 0, 1);
-	return () => {
-		time += 1000;
-		return new Date(time);
-	};
-}
-
-/** A random source that returns `values` in turn. */
-function sequence(...values: number[]) {
-	let next = 0;
-	return () => {
-		const value = values[next++];
-		if (value === undefined) throw new Error("random source ran out");
-		return value;
-	};
-}
-
-/** Token usage for every mock model response; the tests never look at it. */
-const mockUsage = {
-	inputTokens: {
-		total: 1,
-		noCache: 1,
-		cacheRead: undefined,
-		cacheWrite: undefined,
-	},
-	outputTokens: { total: 1, text: 1, reasoning: undefined },
-};
-
-/** A model response that streams `text` in two chunks. */
-function textStream(text: string) {
-	const half = Math.ceil(text.length / 2);
-	return simulateReadableStream<LanguageModelV4StreamPart>({
-		chunks: [
-			{ type: "text-start", id: "t" },
-			{ type: "text-delta", id: "t", delta: text.slice(0, half) },
-			{ type: "text-delta", id: "t", delta: text.slice(half) },
-			{ type: "text-end", id: "t" },
-			{
-				type: "finish",
-				finishReason: { unified: "stop", raw: "stop" },
-				usage: mockUsage,
-			},
-		],
-	});
-}
-
-/** A model response that only calls `roll_dice`. */
-function rollDiceCall(toolCallId: string) {
-	return simulateReadableStream<LanguageModelV4StreamPart>({
-		chunks: [
-			{ type: "tool-call", toolCallId, toolName: "roll_dice", input: "{}" },
-			{
-				type: "finish",
-				finishReason: { unified: "tool-calls", raw: "tool_calls" },
-				usage: mockUsage,
-			},
-		],
-	});
-}
-
-async function readAll<T>(stream: ReadableStream<T>): Promise<T[]> {
-	const chunks: T[] = [];
-	for await (const chunk of stream) chunks.push(chunk);
-	return chunks;
-}
-
-function textOf(message: UIMessage) {
-	return message.parts
-		.map((part) => (part.type === "text" ? part.text : ""))
-		.join("");
+	return setupBackend(model, { random });
 }
 
 describe("Cuộc trò chuyện", () => {

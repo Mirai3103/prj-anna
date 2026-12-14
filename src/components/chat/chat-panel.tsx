@@ -27,8 +27,9 @@ import {
 	SpeakerOffIcon,
 } from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
-import type { AnnaUIMessage, DiceRoll } from "#/server/anna-tools";
+import type { AnnaUIMessage } from "#/server/anna-tools";
 import { type PushToTalk, usePushToTalk } from "./push-to-talk";
+import { blocksOf, ToolSummaryCard } from "./tool-cards";
 
 interface ChatPanelProps {
 	conversationId: string;
@@ -57,13 +58,15 @@ export function ChatPanel({
 	className,
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
+	// Keep the initial snapshot stable across route invalidations (e.g. Match HUD refreshes).
+	const [startingMessages] = useState(() => initialMessages);
 	const voice = useAnnaVoice();
 	const readAloud = useReadAloud(voice);
 	const menu = useMobileMenu();
 	const showMessages = menu.view === "chat";
 	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
 		id: conversationId,
-		messages: initialMessages,
+		messages: startingMessages,
 		transport: new DefaultChatTransport({
 			api: "/api/chat",
 			// The server keeps the Conversation, so only the newest message travels.
@@ -169,8 +172,8 @@ export function ChatPanel({
 			className={cx(
 				"absolute inset-x-0 bottom-0 z-20 flex animate-slide-up-and-fade flex-col",
 				showMessages && mobileMenuTop,
-				// The Conversation list takes the phone screen; only wider screens show both.
-				menu.view === "history" && "max-md:hidden",
+				// Another phone menu view (Conversation list or Match HUD) takes the screen.
+				menu.view !== null && menu.view !== "chat" && "max-md:hidden",
 				"md:surface-panel md:inset-y-3 md:right-3 md:left-auto md:w-[min(24rem,calc(100%-1.5rem))] md:rounded-xl",
 				className,
 			)}
@@ -218,7 +221,7 @@ export function ChatPanel({
 								{block.text}
 							</MessageBubble>
 						) : (
-							<DiceCard key={key} roll={block.roll} failed={failed} />
+							<ToolSummaryCard key={key} card={block.card} failed={failed} />
 						);
 					});
 				})}
@@ -440,34 +443,6 @@ function MessageBubble({
 	);
 }
 
-/** A roll_dice call, shown as a small card between Lan's words. `roll` is null while it runs. */
-function DiceCard({
-	roll,
-	failed = false,
-}: {
-	roll: DiceRoll | null;
-	/** The reply this roll belongs to broke off and was not saved, so the roll is not kept either. */
-	failed?: boolean;
-}) {
-	return (
-		<div
-			aria-invalid={failed || undefined}
-			className={cx(
-				"animate-fade-in self-start rounded-lg border border-primary-200/70 bg-primary-50/80 px-3 py-1.5 text-sm font-semibold text-primary-800",
-				failed && "border-dashed border-complementary-300 opacity-60",
-			)}
-		>
-			{roll ? (
-				<>
-					🎲 Đổ xúc xắc: {roll.dice[0]} + {roll.dice[1]} = {roll.total}
-				</>
-			) : (
-				<span className="animate-pulse">🎲 Đang đổ xúc xắc…</span>
-			)}
-		</div>
-	);
-}
-
 /**
  * Reads Lan's reply aloud while it streams: give `read` each snapshot of the reply, and every
  * sentence that has become whole goes to her voice. Only her words are read, never the tool call
@@ -503,33 +478,4 @@ function useReadAloud(voice: AnnaVoice) {
 			readingRef.current?.spoken.stop();
 		},
 	};
-}
-
-type Block =
-	| { kind: "text"; key: string; text: string }
-	| { kind: "dice"; key: string; roll: DiceRoll | null };
-
-/**
- * What to show for a message, in order: runs of text become one bubble, each roll_dice call becomes
- * a card. Other parts (step boundaries, failed tool calls) show nothing.
- */
-function blocksOf(message: AnnaUIMessage): Block[] {
-	const blocks: Block[] = [];
-	message.parts.forEach((part, index) => {
-		const last = blocks.at(-1);
-		if (part.type === "text") {
-			if (last?.kind === "text") last.text += part.text;
-			else blocks.push({ kind: "text", key: `t${index}`, text: part.text });
-		} else if (part.type === "tool-roll_dice") {
-			if (part.state === "output-available") {
-				blocks.push({ kind: "dice", key: part.toolCallId, roll: part.output });
-			} else if (
-				part.state === "input-streaming" ||
-				part.state === "input-available"
-			) {
-				blocks.push({ kind: "dice", key: part.toolCallId, roll: null });
-			}
-		}
-	});
-	return blocks.filter((block) => block.kind !== "text" || block.text !== "");
 }

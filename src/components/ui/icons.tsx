@@ -113,3 +113,55 @@ export function ArrowLeftIcon(props: IconProps) {
 		</Icon>
 	);
 }
+
+export function PauseIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<rect x="6.5" y="5" width="3.5" height="14" rx="1" />
+			<rect x="14" y="5" width="3.5" height="14" rx="1" />
+		</Icon>
+	);
+}
+
+export function PlayIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="M7.5 5.5 18.5 12l-11 6.5z" />
+		</Icon>
+	);
+}
+
+export function ClockIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<circle cx="12" cy="12" r="8.5" />
+			<path d="M12 7.5V12l3 2" />
+		</Icon>
+	);
+}
+
+export function TrophyIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+			<path d="M8 6H5a2 2 0 0 0 2 4h1M16 6h3a2 2 0 0 1-2 4h-1" />
+			<path d="M12 13v4M9 20h6M10 17h4" />
+		</Icon>
+	);
+}
+
+export function ChevronDownIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="m6 9 6 6 6-6" />
+		</Icon>
+	);
+}
+
+export function ChevronUpIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="m6 15 6-6 6 6" />
+		</Icon>
+	);
+}

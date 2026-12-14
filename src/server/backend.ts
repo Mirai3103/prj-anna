@@ -10,7 +10,10 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { anna } from "#/character/anna";
 import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
+import type { MatchState } from "#/game/types";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
+import { loadMatch } from "./match-store";
+import { pauseMatchTimer, resumeMatchTimer } from "./match-timer";
 import { speakableText } from "./speech/speakable-text";
 import type { SpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
@@ -30,7 +33,7 @@ export interface BackendDeps {
 }
 
 /** Most model calls in one turn: tool calls plus the final answer. Stops a model that never stops calling tools. */
-export const MAX_STEPS_PER_TURN = 5;
+export const MAX_STEPS_PER_TURN = 8;
 
 /** The language the player speaks, as an ISO 639-1 code for the STT service. */
 const PLAYER_LANGUAGE = "vi";
@@ -43,6 +46,8 @@ export type ConversationSummary = typeof conversations.$inferSelect;
 export interface Conversation extends ConversationSummary {
 	/** Every message, oldest first, as AI SDK UI messages with all their parts (text, tool calls…). */
 	messages: AnnaUIMessage[];
+	/** The Match attached to this Conversation, or `null` if no Match has started. */
+	match: MatchState | null;
 }
 
 /** What the player typed. `id` is the client's message id, reused when a failed reply is resent. */
@@ -70,20 +75,21 @@ export function createBackend({
 	random,
 	now,
 }: BackendDeps) {
-	const tools = createAnnaTools({ random });
-
 	async function getConversation(id: string): Promise<Conversation | null> {
 		const conversation = await db.query.conversations.findFirst({
 			where: eq(conversations.id, id),
 		});
 		if (!conversation) return null;
 
-		const rows = await db
-			.select()
-			.from(messages)
-			.where(eq(messages.conversationId, id))
-			// Messages saved within the same millisecond keep their insertion order.
-			.orderBy(asc(messages.createdAt), asc(sql`rowid`));
+		const [rows, match] = await Promise.all([
+			db
+				.select()
+				.from(messages)
+				.where(eq(messages.conversationId, id))
+				// Messages saved within the same millisecond keep their insertion order.
+				.orderBy(asc(messages.createdAt), asc(sql`rowid`)),
+			loadMatch(db, id),
+		]);
 
 		return {
 			...conversation,
@@ -92,6 +98,7 @@ export function createBackend({
 				role: row.role,
 				parts: row.parts as AnnaUIMessage["parts"],
 			})),
+			match,
 		};
 	}
 
@@ -166,6 +173,7 @@ export function createBackend({
 			});
 			await nameIfUntitled(conversationId, message.text);
 			const history = (await getConversation(conversationId))?.messages ?? [];
+			const tools = createAnnaTools({ conversationId, db, random, now });
 
 			const result = streamText({
 				model,
@@ -226,6 +234,16 @@ export function createBackend({
 				stt: { options: stt.options, defaultId: stt.defaultId },
 				tts: { options: tts.options, defaultId: tts.defaultId },
 			};
+		},
+
+		/** Tạm dừng đồng hồ Ván chơi đang chạy và lưu thời gian đã trôi qua vào cơ sở dữ liệu. */
+		pauseMatchTimer(conversationId: string): Promise<MatchState | null> {
+			return pauseMatchTimer(db, conversationId, now());
+		},
+
+		/** Tiếp tục chạy đồng hồ Ván chơi đang tạm dừng tính từ mốc thời gian hiện tại. */
+		resumeMatchTimer(conversationId: string): Promise<MatchState | null> {
+			return resumeMatchTimer(db, conversationId, now());
 		},
 	};
 }
