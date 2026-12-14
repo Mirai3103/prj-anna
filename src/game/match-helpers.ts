@@ -4,6 +4,7 @@ import type {
 	FullMatchSnapshot,
 	FullPropertySummary,
 	MatchState,
+	PlayerRanking,
 } from "./types";
 
 /** Tính tổng thời gian đã trôi qua của Ván chơi tại thời điểm `nowMs` (ms). */
@@ -60,6 +61,72 @@ export function ownedTilesOf(
 	return listOwnedProperties(properties)
 		.filter((property) => property.owner === playerName)
 		.map((property) => property.tile);
+}
+
+/**
+ * Tính bảng xếp hạng chính thức khi kết thúc Ván chơi:
+ * - Người chơi chưa phá sản luôn xếp trên Người chơi đã phá sản.
+ * - Ưu tiên nhiều nhà nhất; hòa số nhà thì xét tài sản ròng = tiền mặt + tổng giá mua các nhà đang giữ − tiền nợ.
+ * - Bằng nhau cả trạng thái phá sản, số nhà và tài sản ròng thì đồng hạng (1, 1, 3).
+ */
+export function computeMatchRankings(
+	match: Pick<MatchState, "players" | "properties">,
+): PlayerRanking[] {
+	const ownedProperties = listOwnedProperties(match.properties);
+	const statsByOwner = new Map<
+		string,
+		{ houses: number; propertyValue: number }
+	>();
+	for (const property of ownedProperties) {
+		const current = statsByOwner.get(property.owner) ?? {
+			houses: 0,
+			propertyValue: 0,
+		};
+		current.houses += 1;
+		current.propertyValue += property.price;
+		statsByOwner.set(property.owner, current);
+	}
+
+	const entries = match.players.map((player) => {
+		const stats = statsByOwner.get(player.name) ?? {
+			houses: 0,
+			propertyValue: 0,
+		};
+		const netWorth = player.cash + stats.propertyValue - player.debt;
+		return {
+			name: player.name,
+			houses: stats.houses,
+			cash: player.cash,
+			debt: player.debt,
+			propertyValue: stats.propertyValue,
+			netWorth,
+			bankrupt: player.bankrupt,
+		};
+	});
+
+	entries.sort((a, b) => {
+		if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
+		if (b.houses !== a.houses) return b.houses - a.houses;
+		return b.netWorth - a.netWorth;
+	});
+
+	const rankings: PlayerRanking[] = [];
+	for (let i = 0; i < entries.length; i += 1) {
+		const entry = entries[i];
+		if (!entry) continue;
+		const prev = rankings[i - 1];
+		const isTie =
+			prev !== undefined &&
+			prev.bankrupt === entry.bankrupt &&
+			prev.houses === entry.houses &&
+			prev.netWorth === entry.netWorth;
+		rankings.push({
+			rank: isTie ? prev.rank : i + 1,
+			...entry,
+		});
+	}
+
+	return rankings;
 }
 
 function buildSnapshotBase(match: MatchState, nowMs: number) {

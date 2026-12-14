@@ -4,8 +4,14 @@ import {
 	type DrawQuestionInput,
 	type DrawQuestionResult,
 	drawQuestion,
+	type EndMatchInput,
+	type EndMatchResult,
+	endMatch,
 	type GetGameStateResult,
 	getGameState,
+	type ManageDebtInput,
+	type ManageDebtResult,
+	manageDebt,
 	type RecordMoveAndTileInput,
 	type RecordMoveAndTileResult,
 	type RecordQuestionResultInput,
@@ -18,6 +24,9 @@ import {
 	type StartMatchInput,
 	type StartMatchResult,
 	startMatch,
+	type TradePropertyInput,
+	type TradePropertyResult,
+	tradeProperty,
 } from "./match-engine";
 
 /** Two six-sided dice and their sum, as `roll_dice` returns them. */
@@ -268,6 +277,90 @@ export function createAnnaTools({
 			}),
 			execute: async (input): Promise<ResolveStealResult> =>
 				resolveSteal(db, conversationId, input, now()),
+		}),
+
+		trade_property: tool({
+			description:
+				"Mua ô Đất câu hỏi chưa có chủ (trừ đúng giá mua 5–10 tỏi, gán quyền sở hữu, kiểm soát trần 27 nhà và báo tín hiệu kết thúc ván nếu phủ kín 27 nhà) hoặc bán lại nhà đang sở hữu về Ngân hàng (cộng đúng giá bán lại 3–6 tỏi theo bảng giá luật).",
+			inputSchema: jsonSchema<TradePropertyInput>({
+				type: "object",
+				properties: {
+					player: {
+						type: "string",
+						description: "Tên Người chơi thực hiện mua hoặc bán nhà.",
+					},
+					action: {
+						type: "string",
+						enum: ["buy", "sell"],
+						description:
+							"Hành động giao dịch: buy (mua ô Đất câu hỏi chưa có chủ) hoặc sell (bán nhà đang giữ về Ngân hàng).",
+					},
+					tile: {
+						type: "integer",
+						minimum: 0,
+						maximum: 39,
+						description:
+							"Chỉ số ô Đất câu hỏi (0–39). Với mua nhà có thể bỏ trống để mặc định dùng ô hiện tại của Người chơi; với bán nhà cần chỉ rõ ô muốn bán.",
+					},
+				},
+				required: ["player", "action"],
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<TradePropertyResult> =>
+				tradeProperty(db, conversationId, input, now()),
+		}),
+
+		manage_debt: tool({
+			description:
+				"Xử lý vay Ngân hàng (borrow: cộng tiền mặt và tăng nợ) hoặc trả nợ Ngân hàng (repay: trừ tiền mặt và giảm nợ). Ngay khi tổng nợ vượt quá 9 tỏi sẽ tự động đánh dấu Người chơi phá sản, thu hồi toàn bộ nhà về Ngân hàng và báo tín hiệu kết thúc ván nếu chỉ còn 1 Người chơi chưa phá sản.",
+			inputSchema: jsonSchema<ManageDebtInput>({
+				type: "object",
+				properties: {
+					player: {
+						type: "string",
+						description: "Tên Người chơi vay hoặc trả nợ.",
+					},
+					action: {
+						type: "string",
+						enum: ["borrow", "repay"],
+						description:
+							"Hành động: borrow (vay Ngân hàng) hoặc repay (trả nợ Ngân hàng).",
+					},
+					amount: {
+						type: "integer",
+						minimum: 1,
+						description: "Số tỏi nguyên dương muốn vay hoặc trả nợ.",
+					},
+				},
+				required: ["player", "action", "amount"],
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<ManageDebtResult> =>
+				manageDebt(db, conversationId, input, now()),
+		}),
+
+		end_match: tool({
+			description:
+				"Chốt kết thúc Ván chơi (khi hết giờ, xây đủ 27 nhà, chỉ còn 1 Người chơi chưa phá sản, hoặc theo yêu cầu của Người điều phối). Tự động dừng đồng hồ, chuyển trạng thái sang kết thúc và trả bảng xếp hạng chính thức (ưu tiên nhiều nhà nhất; hòa xét tài sản ròng = tiền mặt + tổng giá mua các nhà đang giữ − tiền nợ).",
+			inputSchema: jsonSchema<EndMatchInput>({
+				type: "object",
+				properties: {
+					reason: {
+						type: "string",
+						enum: [
+							"time_expired",
+							"all_houses_built",
+							"one_survivor",
+							"operator_request",
+						],
+						description:
+							"Lý do kết thúc Ván chơi (bỏ trống sẽ tự nhận diện từ tình trạng hiện tại hoặc mặc định theo yêu cầu Người điều phối).",
+					},
+				},
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<EndMatchResult> =>
+				endMatch(db, conversationId, input, now()),
 		}),
 	};
 }

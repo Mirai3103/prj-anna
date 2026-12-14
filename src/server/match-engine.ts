@@ -14,16 +14,22 @@ import {
 	QUESTION_REWARDS,
 	SCHOOL_TILE,
 	START_TILE,
+	TOTAL_PROPERTY_TILES,
 } from "#/game/catalog";
 import {
 	buildCompactSnapshot,
 	buildFullMatchSnapshot,
+	computeEffectiveElapsedMs,
+	computeMatchRankings,
+	listOwnedProperties,
+	ownedTilesOf,
 } from "#/game/match-helpers";
 import type {
 	CompactMatchSnapshot,
 	EndGameSignal,
 	FullMatchSnapshot,
 	MatchState,
+	PlayerRanking,
 	PropertyPrice,
 	QAEntry,
 	QuestionDifficulty,
@@ -32,8 +38,10 @@ import type {
 import {
 	ALL_DIFFICULTIES,
 	type AppliedMoveResult,
+	applyBankruptcyIfNeeded,
 	applyPlayerMove,
 	DIFFICULTY_LABELS,
+	detectEndGameSignals,
 	findPlayer,
 	type RentPaymentSummary,
 	type StartPayoutSummary,
@@ -917,6 +925,537 @@ export async function resolveSteal(
 		correct: isCorrect,
 		reward,
 		escapedSchool,
+		warnings: [],
+		snapshot: buildCompactSnapshot(match, nowMs),
+	};
+}
+
+export type PropertyTradeAction = "buy" | "sell";
+
+export interface TradePropertyInput {
+	player: string;
+	action: PropertyTradeAction;
+	tile?: number;
+}
+
+export type TradePropertyResult =
+	| {
+			ok: true;
+			action: PropertyTradeAction;
+			player: string;
+			tile: number;
+			tileName: string;
+			amount: number;
+			price: PropertyPrice;
+			rent: number;
+			resale: number;
+			playerCash: number;
+			playerHouses: number;
+			ownedHouseCount: number;
+			totalHouses: number;
+			warnings: string[];
+			endGameSignals: EndGameSignal[];
+			snapshot: CompactMatchSnapshot;
+	  }
+	| {
+			ok: false;
+			error: string;
+			shortfall?: number;
+			snapshot?: CompactMatchSnapshot;
+	  };
+
+/**
+ * Mua ô Đất câu hỏi chưa có chủ (trừ đúng giá mua 5–10 tỏi, kiểm soát trần 27 nhà)
+ * hoặc bán lại nhà đang sở hữu về Ngân hàng theo bảng giá bán lại (3–6 tỏi).
+ */
+export async function tradeProperty(
+	db: Db,
+	conversationId: string,
+	input: TradePropertyInput,
+	now: Date,
+): Promise<TradePropertyResult> {
+	const nowMs = now.getTime();
+	const match = await loadMatch(db, conversationId);
+	if (!match) {
+		return {
+			ok: false,
+			error:
+				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
+		};
+	}
+
+	if (match.status === "finished") {
+		return {
+			ok: false,
+			error: "Ván chơi đã kết thúc nên không thể mua bán nhà nữa.",
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const player = findPlayer(match, input.player);
+	if (!player) {
+		return {
+			ok: false,
+			error: `Không tìm thấy Người chơi "${input.player}" trong Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (player.bankrupt) {
+		return {
+			ok: false,
+			error: `Người chơi ${player.name} đã phá sản và rời khỏi Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (input.action !== "buy" && input.action !== "sell") {
+		return {
+			ok: false,
+			error: `Hành động giao dịch nhà không hợp lệ ("${String(input.action)}"). Chỉ hỗ trợ "buy" (mua) hoặc "sell" (bán).`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const tileIndex =
+		input.tile !== undefined
+			? input.tile
+			: input.action === "buy"
+				? player.tile
+				: undefined;
+
+	if (tileIndex === undefined) {
+		const owned = ownedTilesOf(match.properties, player.name);
+		const ownedHint =
+			owned.length > 0
+				? ` Các ô ${player.name} đang sở hữu: ${owned.join(", ")}.`
+				: ` ${player.name} hiện không sở hữu ngôi nhà nào.`;
+		return {
+			ok: false,
+			error: `Cần chỉ định chỉ số ô Đất câu hỏi muốn bán.${ownedHint}`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (
+		!Number.isInteger(tileIndex) ||
+		tileIndex < 0 ||
+		tileIndex >= BOARD_SIZE
+	) {
+		return {
+			ok: false,
+			error: `Chỉ số ô không hợp lệ (${tileIndex}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const tile = getTile(tileIndex);
+	if (!tile || tile.kind !== "property") {
+		return {
+			ok: false,
+			error: `Ô ${tileIndex}${tile ? ` (${tile.name})` : ""} không phải ô Đất câu hỏi nên không thể mua hoặc bán nhà.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const tileKey = String(tile.index);
+	const currentOwner = match.properties[tileKey] ?? null;
+	const warnings: string[] = [];
+
+	if (input.action === "buy") {
+		if (currentOwner === player.name) {
+			return {
+				ok: false,
+				error: `${player.name} đã sở hữu Ô ${tile.index} (${tile.name}) rồi.`,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+		if (currentOwner !== null) {
+			return {
+				ok: false,
+				error: `Ô ${tile.index} (${tile.name}) đã thuộc sở hữu của ${currentOwner}, không thể mua lại.`,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+
+		const currentOwnedTotal = listOwnedProperties(match.properties).length;
+		const playerOwnedTotal = ownedTilesOf(match.properties, player.name).length;
+		if (
+			currentOwnedTotal >= TOTAL_PROPERTY_TILES ||
+			playerOwnedTotal >= TOTAL_PROPERTY_TILES
+		) {
+			return {
+				ok: false,
+				error: `Bàn cờ đã đạt tối đa ${TOTAL_PROPERTY_TILES} ngôi nhà, không thể xây thêm.`,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+
+		if (player.cash < tile.price) {
+			const shortfall = tile.price - player.cash;
+			return {
+				ok: false,
+				error: `${player.name} không đủ tiền mặt để mua Ô ${tile.index} (${tile.name}) giá ${tile.price} tỏi (đang có ${player.cash} tỏi, thiếu ${shortfall} tỏi). Hãy bán nhà hoặc vay Ngân hàng trước.`,
+				shortfall,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+
+		if (player.tile !== tile.index) {
+			warnings.push(
+				`${player.name} đang đứng ở Ô ${player.tile} nhưng được ghi nhận mua nhà tại Ô ${tile.index} (${tile.name}). Hãy xác nhận lại với Người điều phối.`,
+			);
+		}
+		if (player.inSchool) {
+			warnings.push(
+				`${player.name} hiện đang bị phạt ở Trường học nhưng vẫn được ghi nhận mua nhà tại Ô ${tile.index} (${tile.name}).`,
+			);
+		}
+		if (player.stuckCard?.tile === tile.index) {
+			warnings.push(
+				`${player.name} đang bị kẹt thẻ câu hỏi ở Ô ${tile.index} (${tile.name}) nhưng vẫn mua nhà tại ô này. Hãy xác nhận lại với Người điều phối.`,
+			);
+		}
+
+		player.cash -= tile.price;
+		match.properties[tileKey] = player.name;
+
+		await saveMatch(db, conversationId, match, now);
+
+		const ownedHouseCount = listOwnedProperties(match.properties).length;
+		const playerHouses = ownedTilesOf(match.properties, player.name).length;
+
+		return {
+			ok: true,
+			action: "buy",
+			player: player.name,
+			tile: tile.index,
+			tileName: tile.name,
+			amount: tile.price,
+			price: tile.price,
+			rent: tile.rent,
+			resale: tile.resale,
+			playerCash: player.cash,
+			playerHouses,
+			ownedHouseCount,
+			totalHouses: TOTAL_PROPERTY_TILES,
+			warnings,
+			endGameSignals: detectEndGameSignals(match, nowMs),
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (currentOwner !== player.name) {
+		return {
+			ok: false,
+			error:
+				currentOwner === null
+					? `Ô ${tile.index} (${tile.name}) hiện chưa có chủ nên ${player.name} không thể bán.`
+					: `Ô ${tile.index} (${tile.name}) thuộc sở hữu của ${currentOwner}, không phải của ${player.name}.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	delete match.properties[tileKey];
+	player.cash += tile.resale;
+
+	await saveMatch(db, conversationId, match, now);
+
+	const ownedHouseCount = listOwnedProperties(match.properties).length;
+	const playerHouses = ownedTilesOf(match.properties, player.name).length;
+
+	return {
+		ok: true,
+		action: "sell",
+		player: player.name,
+		tile: tile.index,
+		tileName: tile.name,
+		amount: tile.resale,
+		price: tile.price,
+		rent: tile.rent,
+		resale: tile.resale,
+		playerCash: player.cash,
+		playerHouses,
+		ownedHouseCount,
+		totalHouses: TOTAL_PROPERTY_TILES,
+		warnings,
+		endGameSignals: detectEndGameSignals(match, nowMs),
+		snapshot: buildCompactSnapshot(match, nowMs),
+	};
+}
+
+export type DebtAction = "borrow" | "repay";
+
+export interface ManageDebtInput {
+	player: string;
+	action: DebtAction;
+	amount: number;
+}
+
+export type ManageDebtResult =
+	| {
+			ok: true;
+			action: DebtAction;
+			player: string;
+			amount: number;
+			cash: number;
+			debt: number;
+			bankrupted: boolean;
+			returnedTiles: number[];
+			warnings: string[];
+			endGameSignals: EndGameSignal[];
+			snapshot: CompactMatchSnapshot;
+	  }
+	| {
+			ok: false;
+			error: string;
+			shortfall?: number;
+			snapshot?: CompactMatchSnapshot;
+	  };
+
+/**
+ * Xử lý vay Ngân hàng (`borrow`) hoặc trả nợ (`repay`).
+ * Khi tổng nợ vượt quá 9 tỏi, tự động đánh dấu Người chơi phá sản, thu hồi toàn bộ nhà về Ngân hàng
+ * và kiểm tra tín hiệu kết thúc ván nếu chỉ còn 1 Người chơi chưa phá sản.
+ */
+export async function manageDebt(
+	db: Db,
+	conversationId: string,
+	input: ManageDebtInput,
+	now: Date,
+): Promise<ManageDebtResult> {
+	const nowMs = now.getTime();
+	const match = await loadMatch(db, conversationId);
+	if (!match) {
+		return {
+			ok: false,
+			error:
+				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
+		};
+	}
+
+	if (match.status === "finished") {
+		return {
+			ok: false,
+			error: "Ván chơi đã kết thúc nên không thể vay hoặc trả nợ nữa.",
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const player = findPlayer(match, input.player);
+	if (!player) {
+		return {
+			ok: false,
+			error: `Không tìm thấy Người chơi "${input.player}" trong Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (player.bankrupt) {
+		return {
+			ok: false,
+			error: `Người chơi ${player.name} đã phá sản và rời khỏi Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (input.action !== "borrow" && input.action !== "repay") {
+		return {
+			ok: false,
+			error: `Hành động vay/trả nợ không hợp lệ ("${String(input.action)}"). Chỉ hỗ trợ "borrow" (vay) hoặc "repay" (trả nợ).`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (!Number.isInteger(input.amount) || input.amount <= 0) {
+		return {
+			ok: false,
+			error: `Số tỏi vay hoặc trả phải là số nguyên dương (hiện nhận ${input.amount}).`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const warnings: string[] = [];
+
+	if (input.action === "borrow") {
+		player.cash += input.amount;
+		player.debt += input.amount;
+
+		const bankruptcy = applyBankruptcyIfNeeded(match, player);
+		await saveMatch(db, conversationId, match, now);
+
+		return {
+			ok: true,
+			action: "borrow",
+			player: player.name,
+			amount: input.amount,
+			cash: player.cash,
+			debt: player.debt,
+			bankrupted: bankruptcy.bankrupted,
+			returnedTiles: bankruptcy.returnedTiles,
+			warnings,
+			endGameSignals: detectEndGameSignals(match, nowMs),
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (player.debt <= 0) {
+		return {
+			ok: false,
+			error: `${player.name} hiện không có khoản nợ Ngân hàng nào cần trả.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	let repayAmount = input.amount;
+	if (repayAmount > player.debt) {
+		warnings.push(
+			`${player.name} chỉ đang nợ ${player.debt} tỏi nên chỉ trừ đúng ${player.debt} tỏi để xóa hết nợ.`,
+		);
+		repayAmount = player.debt;
+	}
+
+	if (player.cash < repayAmount) {
+		const shortfall = repayAmount - player.cash;
+		return {
+			ok: false,
+			error: `${player.name} không đủ tiền mặt để trả ${repayAmount} tỏi nợ (đang có ${player.cash} tỏi, thiếu ${shortfall} tỏi).`,
+			shortfall,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	player.cash -= repayAmount;
+	player.debt -= repayAmount;
+
+	await saveMatch(db, conversationId, match, now);
+
+	return {
+		ok: true,
+		action: "repay",
+		player: player.name,
+		amount: repayAmount,
+		cash: player.cash,
+		debt: player.debt,
+		bankrupted: false,
+		returnedTiles: [],
+		warnings,
+		endGameSignals: detectEndGameSignals(match, nowMs),
+		snapshot: buildCompactSnapshot(match, nowMs),
+	};
+}
+
+export type EndMatchReason =
+	| "time_expired"
+	| "all_houses_built"
+	| "one_survivor"
+	| "operator_request";
+
+const VALID_END_REASONS: readonly EndMatchReason[] = [
+	"time_expired",
+	"all_houses_built",
+	"one_survivor",
+	"operator_request",
+];
+
+export interface EndMatchInput {
+	reason?: EndMatchReason;
+}
+
+export type EndMatchResult =
+	| {
+			ok: true;
+			reason: EndMatchReason;
+			winners: string[];
+			rankings: PlayerRanking[];
+			elapsedMs: number;
+			finishedAt: number;
+			warnings: string[];
+			snapshot: CompactMatchSnapshot;
+	  }
+	| {
+			ok: false;
+			error: string;
+			snapshot?: CompactMatchSnapshot;
+	  };
+
+/**
+ * Chốt kết thúc Ván chơi: dừng đồng hồ, chuyển trạng thái sang `finished`,
+ * tính và lưu bảng xếp hạng chính thức (nhiều nhà nhất; hòa xét tài sản ròng).
+ */
+export async function endMatch(
+	db: Db,
+	conversationId: string,
+	input: EndMatchInput,
+	now: Date,
+): Promise<EndMatchResult> {
+	const nowMs = now.getTime();
+	const match = await loadMatch(db, conversationId);
+	if (!match) {
+		return {
+			ok: false,
+			error:
+				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
+		};
+	}
+
+	if (match.status === "finished") {
+		return {
+			ok: false,
+			error: "Ván chơi này đã kết thúc trước đó.",
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	let reason: EndMatchReason;
+	if (input.reason !== undefined) {
+		if (!VALID_END_REASONS.includes(input.reason)) {
+			return {
+				ok: false,
+				error: `Lý do kết thúc không hợp lệ ("${String(input.reason)}"). Chỉ hỗ trợ time_expired, all_houses_built, one_survivor hoặc operator_request.`,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+		reason = input.reason;
+	} else {
+		const signals = detectEndGameSignals(match, nowMs);
+		if (signals.some((signal) => signal.reason === "one_survivor")) {
+			reason = "one_survivor";
+		} else if (signals.some((signal) => signal.reason === "all_houses_built")) {
+			reason = "all_houses_built";
+		} else if (signals.some((signal) => signal.reason === "time_expired")) {
+			reason = "time_expired";
+		} else {
+			reason = "operator_request";
+		}
+	}
+
+	const elapsedMs = computeEffectiveElapsedMs(match, nowMs);
+	match.elapsedMs = elapsedMs;
+	match.timerRunning = false;
+	match.timerStartedAt = null;
+	match.status = "finished";
+	match.finishedAt = nowMs;
+	if (match.activeSteal?.status === "open") {
+		match.activeSteal = null;
+	}
+
+	const rankings = computeMatchRankings(match);
+	match.rankings = rankings;
+
+	const winners = rankings
+		.filter((entry) => entry.rank === 1)
+		.map((entry) => entry.name);
+
+	await saveMatch(db, conversationId, match, now);
+
+	return {
+		ok: true,
+		reason,
+		winners,
+		rankings,
+		elapsedMs,
+		finishedAt: nowMs,
 		warnings: [],
 		snapshot: buildCompactSnapshot(match, nowMs),
 	};
