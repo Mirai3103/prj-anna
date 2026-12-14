@@ -13,6 +13,7 @@ import { conversations, messages } from "#/db/schema";
 import type { MatchState } from "#/game/types";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
 import { loadMatch } from "./match-engine";
+import { pauseMatchTimer, resumeMatchTimer } from "./match-timer";
 import { speakableText } from "./speech/speakable-text";
 import type { SpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
@@ -233,6 +234,16 @@ export function createBackend({
 				stt: { options: stt.options, defaultId: stt.defaultId },
 				tts: { options: tts.options, defaultId: tts.defaultId },
 			};
+		},
+
+		/** Tạm dừng đồng hồ Ván chơi đang chạy và lưu thời gian đã trôi qua vào cơ sở dữ liệu. */
+		pauseMatchTimer(conversationId: string): Promise<MatchState | null> {
+			return pauseMatchTimer(db, conversationId, now());
+		},
+
+		/** Tiếp tục chạy đồng hồ Ván chơi đang tạm dừng tính từ mốc thời gian hiện tại. */
+		resumeMatchTimer(conversationId: string): Promise<MatchState | null> {
+			return resumeMatchTimer(db, conversationId, now());
 		},
 	};
 }

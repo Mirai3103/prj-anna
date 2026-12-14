@@ -58,13 +58,15 @@ export function ChatPanel({
 	className,
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
+	// Keep the initial snapshot stable across route invalidations (e.g. Match HUD refreshes).
+	const [startingMessages] = useState(() => initialMessages);
 	const voice = useAnnaVoice();
 	const readAloud = useReadAloud(voice);
 	const menu = useMobileMenu();
 	const showMessages = menu.view === "chat";
 	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
 		id: conversationId,
-		messages: initialMessages,
+		messages: startingMessages,
 		transport: new DefaultChatTransport({
 			api: "/api/chat",
 			// The server keeps the Conversation, so only the newest message travels.
@@ -170,8 +172,8 @@ export function ChatPanel({
 			className={cx(
 				"absolute inset-x-0 bottom-0 z-20 flex animate-slide-up-and-fade flex-col",
 				showMessages && mobileMenuTop,
-				// The Conversation list takes the phone screen; only wider screens show both.
-				menu.view === "history" && "max-md:hidden",
+				// Another phone menu view (Conversation list or Match HUD) takes the screen.
+				menu.view !== null && menu.view !== "chat" && "max-md:hidden",
 				"md:surface-panel md:inset-y-3 md:right-3 md:left-auto md:w-[min(24rem,calc(100%-1.5rem))] md:rounded-xl",
 				className,
 			)}

@@ -1,8 +1,10 @@
 import {
 	createFileRoute,
 	Outlet,
+	useMatch,
 	useNavigate,
 	useParams,
+	useRouter,
 } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { anna } from "#/character/anna";
@@ -15,6 +17,7 @@ import {
 	type MobileMenuView,
 	mobileMenuTop,
 } from "#/components/layout/mobile-menu";
+import { MatchHud } from "#/components/match/match-hud";
 import {
 	type AnnaVoice,
 	AnnaVoiceContext,
@@ -47,27 +50,55 @@ export const Route = createFileRoute("/_stage")({
 
 function StageLayout() {
 	const conversations = Route.useLoaderData();
+	const router = useRouter();
 	// Lives here, not in the chat, so Lan keeps talking while the player switches Conversations.
 	const { voice, controls } = useAnnaVoiceController();
 	const [menuView, setMenuView] = useState<MobileMenuView | null>(null);
 
 	const { conversationId } = useParams({ strict: false });
+	const conversationMatch = useMatch({
+		from: "/_stage/c/$conversationId",
+		shouldThrow: false,
+	});
+	const activeConversation = conversationMatch?.loaderData;
+	const activeMatch = activeConversation?.match ?? null;
+	const hasMatch = activeMatch !== null;
+
 	// Opening another Conversation from the menu closes it, so the player is back on the Stage.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close on each switch of Conversation.
 	useEffect(() => setMenuView(null), [conversationId]);
+	useEffect(() => {
+		if (menuView === "match" && !hasMatch) setMenuView(null);
+	}, [menuView, hasMatch]);
+
 	const openTitle =
 		conversations.find((conversation) => conversation.id === conversationId)
 			?.title ?? UNTITLED;
+
+	function invalidateMatch() {
+		return router.invalidate({
+			filter: (match) => match.routeId === "/_stage/c/$conversationId",
+		});
+	}
 
 	return (
 		<AnnaVoiceContext value={controls}>
 			<MobileMenuContext value={{ view: menuView, setView: setMenuView }}>
 				<main className="relative h-dvh w-full overflow-hidden">
 					<Stage character={anna} voice={voice} className="absolute inset-0" />
-					{/* Lets clicks through to the Stage around the sidebar, or below it once collapsed. */}
-					<div className="pointer-events-none absolute inset-y-3 left-3 hidden flex-col items-start *:pointer-events-auto md:flex">
+					{/* Lets clicks through to the Stage around the left floating panels. */}
+					<div className="pointer-events-none absolute inset-y-3 left-3 z-20 hidden flex-col items-start gap-2 *:pointer-events-auto md:flex">
+						{activeConversation && activeMatch && (
+							<MatchHud
+								key={activeConversation.id}
+								conversationId={activeConversation.id}
+								match={activeMatch}
+								onMatchChange={invalidateMatch}
+								className="max-h-[min(36rem,calc(100%-9rem))] shrink"
+							/>
+						)}
 						<ConversationSidebar conversations={conversations} />
-						<SettingsButton className="mt-2" />
+						<SettingsButton />
 					</div>
 
 					{menuView && (
@@ -77,8 +108,26 @@ function StageLayout() {
 						title={openTitle}
 						voice={controls}
 						view={menuView}
+						hasMatch={hasMatch}
 						onViewChange={setMenuView}
 					/>
+					{menuView === "match" && activeConversation && activeMatch && (
+						<div
+							className={cx(
+								"absolute inset-x-3 bottom-3 z-20 flex flex-col md:hidden",
+								mobileMenuTop,
+							)}
+						>
+							<MatchHud
+								key={activeConversation.id}
+								conversationId={activeConversation.id}
+								match={activeMatch}
+								onMatchChange={invalidateMatch}
+								collapsible={false}
+								className="min-h-0 flex-1"
+							/>
+						</div>
+					)}
 					{menuView === "history" && (
 						<div
 							className={cx(
@@ -100,8 +149,14 @@ function StageLayout() {
 	);
 }
 
-const menuTabs: { view: MobileMenuView; label: string }[] = [
+const baseMenuTabs: { view: MobileMenuView; label: string }[] = [
 	{ view: "chat", label: "Tin nhắn" },
+	{ view: "history", label: "Cuộc trò chuyện" },
+];
+
+const matchMenuTabs: { view: MobileMenuView; label: string }[] = [
+	{ view: "chat", label: "Tin nhắn" },
+	{ view: "match", label: "Ván chơi" },
 	{ view: "history", label: "Cuộc trò chuyện" },
 ];
 
@@ -110,13 +165,16 @@ function MobileHeader({
 	title,
 	voice,
 	view,
+	hasMatch,
 	onViewChange,
 }: {
 	title: string;
 	voice: AnnaVoice;
 	view: MobileMenuView | null;
+	hasMatch: boolean;
 	onViewChange: (view: MobileMenuView | null) => void;
 }) {
+	const tabs = hasMatch ? matchMenuTabs : baseMenuTabs;
 	return (
 		<header className="absolute inset-x-0 top-0 z-30 flex flex-col gap-2 px-3 pt-3 md:hidden">
 			<div className="flex h-12 items-center gap-2">
@@ -172,7 +230,7 @@ function MobileHeader({
 					aria-label="Menu"
 					className="surface-overlay flex h-10 animate-fade-in gap-1 rounded-full p-1"
 				>
-					{menuTabs.map((tab) => (
+					{tabs.map((tab) => (
 						<button
 							key={tab.view}
 							type="button"
@@ -180,7 +238,7 @@ function MobileHeader({
 							aria-selected={view === tab.view}
 							onClick={() => onViewChange(tab.view)}
 							className={cx(
-								"flex-1 rounded-full text-sm font-semibold transition-colors",
+								"flex-1 truncate rounded-full px-2 text-xs font-semibold transition-colors sm:text-sm",
 								view === tab.view
 									? "bg-primary-500/85 text-white"
 									: "text-neutral-700 hover:bg-primary-500/10",
