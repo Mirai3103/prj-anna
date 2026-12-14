@@ -14,7 +14,7 @@ import type { MatchState } from "#/game/types";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
 import { loadMatch } from "./match-store";
 import { pauseMatchTimer, resumeMatchTimer } from "./match-timer";
-import { speakableText } from "./speech/speakable-text";
+import { speakableText } from "#/lib/speakable-text";
 import type { SpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
