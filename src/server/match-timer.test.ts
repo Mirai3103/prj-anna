@@ -218,6 +218,28 @@ describe("đồng hồ Ván chơi qua seam Backend", () => {
 		expect(afterResume?.elapsedMs).toBe(600_000);
 	});
 
+	it("không cho tiếp tục chạy đồng hồ khi đồng hồ đếm ngược đã hết giờ", async () => {
+		const { backend, clock, conversationId } = await startMatchViaChat({
+			durationMinutes: 15,
+		});
+
+		// Chạy quá 15 phút rồi tạm dừng (thời gian còn lại = 0).
+		clock.advance(16 * 60_000);
+		const paused = await backend.pauseMatchTimer(conversationId);
+		expect(paused?.timerRunning).toBe(false);
+		expect(paused?.elapsedMs).toBe(16 * 60_000);
+
+		clock.advance(60_000);
+		const afterResume = await backend.resumeMatchTimer(conversationId);
+		expect(afterResume?.timerRunning).toBe(false);
+		expect(afterResume?.timerStartedAt).toBeNull();
+		expect(afterResume?.elapsedMs).toBe(16 * 60_000);
+
+		const reloaded = await backend.getConversation(conversationId);
+		expect(reloaded?.match?.timerRunning).toBe(false);
+		expect(reloaded?.match?.timerStartedAt).toBeNull();
+	});
+
 	it("không trừ ngược thời gian đã trôi qua nếu đồng hồ hệ thống lùi nhẹ", async () => {
 		const { backend, clock, conversationId } = await startMatchViaChat({
 			durationMinutes: 20,

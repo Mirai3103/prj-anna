@@ -165,7 +165,7 @@ describe("buildMatchHudView", () => {
 					name: "Lan Anh",
 					tile: 10,
 					cash: 6,
-					debt: 4,
+					debt: 7,
 					bankrupt: false,
 					inSchool: true,
 					challengeStreak: 0,
@@ -198,12 +198,14 @@ describe("buildMatchHudView", () => {
 		const hud = buildMatchHudView(match, BASE_TIME + 60_000);
 		expect(hud.ownedHouseCount).toBe(3);
 		expect(hud.totalHouses).toBe(27);
+		expect(hud.challengeStreakTarget).toBe(5);
 
 		expect(hud.players[0]).toMatchObject({
 			name: "Minh",
 			tile: 4,
 			tileName: "Cầu Cổ Lũy",
 			houses: 2,
+			isHighDebt: false,
 			challengeStreak: 3,
 			stuckCard: {
 				tile: 4,
@@ -218,7 +220,8 @@ describe("buildMatchHudView", () => {
 			tileName: "Trường học",
 			houses: 1,
 			inSchool: true,
-			debt: 4,
+			debt: 7,
+			isHighDebt: true,
 			supportCards: [
 				{
 					key: "free_school_escape:Thẻ Ra Trường Miễn Phí",

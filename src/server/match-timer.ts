@@ -1,5 +1,8 @@
 import type { Db } from "#/db";
-import { computeEffectiveElapsedMs } from "#/game/match-helpers";
+import {
+	computeEffectiveElapsedMs,
+	computeRemainingMs,
+} from "#/game/match-helpers";
 import type { MatchState } from "#/game/types";
 import { loadMatch, saveMatch } from "./match-engine";
 
@@ -28,7 +31,7 @@ export async function pauseMatchTimer(
 
 /**
  * Tiếp tục chạy đồng hồ của Ván chơi đang tạm dừng từ mốc `now`.
- * Không thay đổi trạng thái nếu Ván chơi đã kết thúc hoặc đồng hồ đang chạy sẵn.
+ * Không thay đổi trạng thái nếu Ván chơi đã kết thúc, đồng hồ đang chạy sẵn, hoặc đã hết giờ.
  */
 export async function resumeMatchTimer(
 	db: Db,
@@ -37,12 +40,20 @@ export async function resumeMatchTimer(
 ): Promise<MatchState | null> {
 	const match = await loadMatch(db, conversationId);
 	if (!match) return null;
-	if (match.status === "finished" || match.timerRunning) return match;
+	const nowMs = now.getTime();
+	const remainingMs = computeRemainingMs(match, nowMs);
+	if (
+		match.status === "finished" ||
+		match.timerRunning ||
+		(remainingMs !== null && remainingMs <= 0)
+	) {
+		return match;
+	}
 
 	const updated: MatchState = {
 		...match,
 		timerRunning: true,
-		timerStartedAt: now.getTime(),
+		timerStartedAt: nowMs,
 	};
 	await saveMatch(db, conversationId, updated, now);
 	return updated;

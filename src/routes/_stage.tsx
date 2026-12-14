@@ -94,10 +94,13 @@ function StageLayout() {
 								conversationId={activeConversation.id}
 								match={activeMatch}
 								onMatchChange={invalidateMatch}
-								className="max-h-[min(36rem,calc(100%-9rem))] shrink"
+								className="max-h-[min(30rem,52%)] shrink"
 							/>
 						)}
-						<ConversationSidebar conversations={conversations} />
+						<ConversationSidebar
+							conversations={conversations}
+							className="overflow-hidden"
+						/>
 						<SettingsButton />
 					</div>
 

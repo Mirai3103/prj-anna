@@ -8,14 +8,14 @@ function validateConversationId(conversationId: string): string {
 	return conversationId;
 }
 
-/** Tạm dừng đồng hồ Ván chơi đang chạy mà không cần gửi tin nhắn chat. */
+/** Tạm dừng đồng hồ Ván chơi đang chạy mà không cần gửi tin nhắn. */
 export const pauseMatchTimerFn = createServerFn({ method: "POST" })
 	.validator(validateConversationId)
 	.handler(({ data: conversationId }) =>
 		getBackend().pauseMatchTimer(conversationId),
 	);
 
-/** Tiếp tục chạy đồng hồ Ván chơi đang tạm dừng mà không cần gửi tin nhắn chat. */
+/** Tiếp tục chạy đồng hồ Ván chơi đang tạm dừng mà không cần gửi tin nhắn. */
 export const resumeMatchTimerFn = createServerFn({ method: "POST" })
 	.validator(validateConversationId)
 	.handler(({ data: conversationId }) =>

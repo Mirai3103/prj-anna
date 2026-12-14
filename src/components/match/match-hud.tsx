@@ -19,6 +19,7 @@ import {
 	type ActiveStealView,
 	buildMatchHudView,
 	type MatchHudPlayerView,
+	type MatchTimerView,
 } from "./match-hud-model";
 
 interface MatchHudProps {
@@ -29,6 +30,20 @@ interface MatchHudProps {
 	/** Cho phép thu gọn thành thanh gọn trên desktop; trên điện thoại luôn mở trọn tab. */
 	collapsible?: boolean;
 	className?: string;
+}
+
+function timerAccentClasses(timer: MatchTimerView) {
+	const urgent = timer.isExpired || timer.isLowTime;
+	return {
+		icon: urgent ? "text-complementary-600" : "text-primary-600",
+		clockText: urgent ? "text-complementary-700" : "text-primary-800",
+		statusText: urgent ? "text-complementary-700" : "text-neutral-600",
+		card: timer.isExpired
+			? "border-complementary-300 bg-complementary-100/80 text-complementary-900"
+			: timer.isLowTime
+				? "border-complementary-200/80 bg-complementary-50/80 text-complementary-900"
+				: "border-primary-200/70 bg-white/65 text-primary-900",
+	};
 }
 
 /**
@@ -62,6 +77,7 @@ export function MatchHud({
 	}, [match]);
 
 	const hud = buildMatchHudView(match, nowMs);
+	const timerAccent = timerAccentClasses(hud.timer);
 
 	async function handleToggleTimer() {
 		if (!hud.timer.canToggle || toggling) return;
@@ -84,65 +100,48 @@ export function MatchHud({
 
 	if (collapsible && collapsed) {
 		return (
-			<section
-				aria-label="Trạng thái Ván chơi"
-				className={cx(
-					"surface-overlay flex animate-fade-in items-center gap-1.5 rounded-full py-1 pr-1.5 pl-3 shadow-xs",
-					className,
-				)}
+			<div
+				className={cx("flex shrink-0 flex-col items-start gap-1", className)}
 			>
-				<ClockIcon
-					className={cx(
-						"size-4 shrink-0",
-						hud.timer.isExpired || hud.timer.isLowTime
-							? "text-complementary-600"
-							: "text-primary-600",
-					)}
-				/>
-				<span className="text-xs font-semibold text-primary-900">Ván chơi</span>
-				<span
-					className={cx(
-						"font-mono text-xs font-bold tabular-nums",
-						hud.timer.isExpired || hud.timer.isLowTime
-							? "text-complementary-700"
-							: "text-primary-800",
-					)}
+				<section
+					aria-label="Trạng thái Ván chơi"
+					className="surface-overlay flex animate-fade-in items-center gap-1.5 rounded-full py-1 pr-1.5 pl-3 shadow-xs"
 				>
-					{hud.timer.display}
-				</span>
-				{hud.timer.canToggle && (
+					<ClockIcon className={cx("size-4 shrink-0", timerAccent.icon)} />
+					<span className="text-xs font-semibold text-primary-900">
+						Ván chơi
+					</span>
+					<span
+						className={cx(
+							"font-mono text-xs font-bold tabular-nums",
+							timerAccent.clockText,
+						)}
+					>
+						{hud.timer.display}
+					</span>
+					{hud.timer.canToggle && (
+						<TimerToggleButton
+							isRunning={hud.timer.isRunning}
+							disabled={toggling}
+							onClick={handleToggleTimer}
+							compact
+						/>
+					)}
 					<Button
 						variant="ghost"
 						shape="circle"
 						size="sm"
-						aria-label={
-							hud.timer.isRunning ? "Tạm dừng đồng hồ" : "Tiếp tục đồng hồ"
-						}
-						title={hud.timer.isRunning ? "Tạm dừng" : "Tiếp tục"}
-						disabled={toggling}
-						onClick={handleToggleTimer}
+						aria-label="Mở rộng bảng Ván chơi"
+						aria-expanded={false}
+						title="Mở rộng bảng Ván chơi"
+						onClick={() => setCollapsed(false)}
 						className="size-7"
 					>
-						{hud.timer.isRunning ? (
-							<PauseIcon className="size-3.5" />
-						) : (
-							<PlayIcon className="size-3.5" />
-						)}
+						<ChevronDownIcon className="size-4" />
 					</Button>
-				)}
-				<Button
-					variant="ghost"
-					shape="circle"
-					size="sm"
-					aria-label="Mở rộng bảng Ván chơi"
-					aria-expanded={false}
-					title="Mở rộng bảng Ván chơi"
-					onClick={() => setCollapsed(false)}
-					className="size-7"
-				>
-					<ChevronDownIcon className="size-4" />
-				</Button>
-			</section>
+				</section>
+				{timerError && <TimerErrorNotice message={timerError} />}
+			</div>
 		);
 	}
 
@@ -150,11 +149,11 @@ export function MatchHud({
 		<aside
 			aria-label="Trạng thái Ván chơi"
 			className={cx(
-				"surface-panel flex min-h-0 w-full animate-slide-up-and-fade flex-col gap-2 rounded-xl p-2.5 md:w-72",
+				"surface-panel flex min-h-0 w-full animate-slide-up-and-fade flex-col gap-2 overflow-hidden rounded-xl p-2.5 md:w-72",
 				className,
 			)}
 		>
-			<header className="flex min-h-7 items-center justify-between gap-2 px-1">
+			<header className="flex min-h-7 shrink-0 items-center justify-between gap-2 px-1">
 				<div className="flex min-w-0 items-center gap-1.5">
 					<h2 className="truncate text-sm font-bold text-primary-900">
 						Ván chơi
@@ -181,23 +180,12 @@ export function MatchHud({
 			{/* Đồng hồ đếm ngược / không giới hạn */}
 			<div
 				className={cx(
-					"flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2",
-					hud.timer.isExpired
-						? "border-complementary-300 bg-complementary-100/80 text-complementary-900"
-						: hud.timer.isLowTime
-							? "border-complementary-200/80 bg-complementary-50/80 text-complementary-900"
-							: "border-primary-200/70 bg-white/65 text-primary-900",
+					"flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2",
+					timerAccent.card,
 				)}
 			>
 				<div className="flex min-w-0 items-center gap-2">
-					<ClockIcon
-						className={cx(
-							"size-4 shrink-0",
-							hud.timer.isExpired || hud.timer.isLowTime
-								? "text-complementary-600"
-								: "text-primary-600",
-						)}
-					/>
+					<ClockIcon className={cx("size-4 shrink-0", timerAccent.icon)} />
 					<div className="min-w-0 leading-tight">
 						<div className="font-mono text-base font-bold tabular-nums">
 							{hud.timer.display}
@@ -205,9 +193,7 @@ export function MatchHud({
 						<div
 							className={cx(
 								"truncate text-[11px] font-medium",
-								hud.timer.isExpired || hud.timer.isLowTime
-									? "text-complementary-700"
-									: "text-neutral-600",
+								timerAccent.statusText,
 							)}
 						>
 							{hud.timer.statusLabel}
@@ -216,39 +202,15 @@ export function MatchHud({
 				</div>
 
 				{hud.timer.canToggle && (
-					<Button
-						variant={hud.timer.isRunning ? "secondary" : "primary"}
-						shape="rounded"
-						size="sm"
+					<TimerToggleButton
+						isRunning={hud.timer.isRunning}
 						disabled={toggling}
 						onClick={handleToggleTimer}
-						aria-label={
-							hud.timer.isRunning ? "Tạm dừng đồng hồ" : "Tiếp tục đồng hồ"
-						}
-					>
-						{hud.timer.isRunning ? (
-							<>
-								<PauseIcon className="size-3.5" />
-								Tạm dừng
-							</>
-						) : (
-							<>
-								<PlayIcon className="size-3.5" />
-								Tiếp tục
-							</>
-						)}
-					</Button>
+					/>
 				)}
 			</div>
 
-			{timerError && (
-				<p
-					role="alert"
-					className="rounded-lg bg-complementary-100/80 px-2.5 py-1.5 text-xs font-medium text-complementary-800"
-				>
-					{timerError}
-				</p>
-			)}
+			{timerError && <TimerErrorNotice message={timerError} />}
 
 			<div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1">
 				{hud.activeSteal && <ActiveStealBanner steal={hud.activeSteal} />}
@@ -257,11 +219,77 @@ export function MatchHud({
 
 				<ul className="flex flex-col gap-1.5" aria-label="Danh sách Người chơi">
 					{hud.players.map((player) => (
-						<PlayerRow key={player.name} player={player} />
+						<PlayerRow
+							key={player.name}
+							player={player}
+							challengeStreakTarget={hud.challengeStreakTarget}
+						/>
 					))}
 				</ul>
 			</div>
 		</aside>
+	);
+}
+
+function TimerToggleButton({
+	isRunning,
+	disabled,
+	onClick,
+	compact = false,
+}: {
+	isRunning: boolean;
+	disabled: boolean;
+	onClick: () => void;
+	compact?: boolean;
+}) {
+	const label = isRunning ? "Tạm dừng" : "Tiếp tục";
+	const ariaLabel = isRunning ? "Tạm dừng đồng hồ" : "Tiếp tục đồng hồ";
+	const icon = isRunning ? (
+		<PauseIcon className="size-3.5" />
+	) : (
+		<PlayIcon className="size-3.5" />
+	);
+
+	if (compact) {
+		return (
+			<Button
+				variant="ghost"
+				shape="circle"
+				size="sm"
+				aria-label={ariaLabel}
+				title={label}
+				disabled={disabled}
+				onClick={onClick}
+				className="size-7"
+			>
+				{icon}
+			</Button>
+		);
+	}
+
+	return (
+		<Button
+			variant={isRunning ? "secondary" : "primary"}
+			shape="rounded"
+			size="sm"
+			aria-label={ariaLabel}
+			disabled={disabled}
+			onClick={onClick}
+		>
+			{icon}
+			{label}
+		</Button>
+	);
+}
+
+function TimerErrorNotice({ message }: { message: string }) {
+	return (
+		<p
+			role="alert"
+			className="shrink-0 rounded-lg bg-complementary-100/90 px-2.5 py-1.5 text-xs font-medium text-complementary-800 shadow-xs"
+		>
+			{message}
+		</p>
 	);
 }
 
@@ -333,8 +361,13 @@ function FinalRankingsCard({ rankings }: { rankings: PlayerRanking[] }) {
 	);
 }
 
-function PlayerRow({ player }: { player: MatchHudPlayerView }) {
-	const highDebt = player.debt >= 7;
+function PlayerRow({
+	player,
+	challengeStreakTarget,
+}: {
+	player: MatchHudPlayerView;
+	challengeStreakTarget: number;
+}) {
 	return (
 		<li
 			className={cx(
@@ -383,7 +416,7 @@ function PlayerRow({ player }: { player: MatchHudPlayerView }) {
 					<span
 						className={cx(
 							"shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
-							highDebt
+							player.isHighDebt
 								? "bg-complementary-500/20 text-complementary-800"
 								: "bg-complementary-100/90 text-complementary-700",
 						)}
@@ -399,7 +432,7 @@ function PlayerRow({ player }: { player: MatchHudPlayerView }) {
 				<div className="mt-1.5 flex flex-wrap items-center gap-1">
 					{player.challengeStreak > 0 && (
 						<span className="rounded-full bg-primary-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-primary-800">
-							Chuỗi thử thách {player.challengeStreak}/5
+							Chuỗi thử thách {player.challengeStreak}/{challengeStreakTarget}
 						</span>
 					)}
 					{player.stuckCard && (

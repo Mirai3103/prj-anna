@@ -13,6 +13,8 @@ import type {
 } from "#/game/types";
 
 const LOW_TIME_THRESHOLD_MS = 2 * 60_000;
+const HIGH_DEBT_THRESHOLD = 7;
+const CHALLENGE_STREAK_TARGET = 5;
 const ALL_DIFFICULTIES: readonly QuestionDifficulty[] = [
 	"easy",
 	"medium",
@@ -57,6 +59,8 @@ export interface MatchHudPlayerView {
 	tileName: string;
 	cash: number;
 	debt: number;
+	/** Cảnh báo nợ đang ở mức nguy hiểm (gần ngưỡng phá sản > 9 tỏi). */
+	isHighDebt: boolean;
 	houses: number;
 	bankrupt: boolean;
 	inSchool: boolean;
@@ -79,6 +83,7 @@ export interface MatchHudView {
 	timer: MatchTimerView;
 	ownedHouseCount: number;
 	totalHouses: number;
+	challengeStreakTarget: number;
 	players: MatchHudPlayerView[];
 	activeSteal: ActiveStealView | null;
 	rankings: PlayerRanking[] | null;
@@ -239,6 +244,7 @@ export function buildMatchHudView(
 			tileName: tileNameOf(player.tile),
 			cash: player.cash,
 			debt: player.debt,
+			isHighDebt: player.debt >= HIGH_DEBT_THRESHOLD,
 			houses: houseCountByOwner.get(player.name) ?? 0,
 			bankrupt: player.bankrupt,
 			inSchool: player.inSchool,
@@ -271,6 +277,7 @@ export function buildMatchHudView(
 		timer: formatMatchTimer(match, nowMs),
 		ownedHouseCount: ownedProperties.length,
 		totalHouses: TOTAL_PROPERTY_TILES,
+		challengeStreakTarget: CHALLENGE_STREAK_TARGET,
 		players,
 		activeSteal,
 		rankings,
