@@ -640,4 +640,319 @@ describe("ánh xạ thẻ tóm tắt tool trong khung trò chuyện", () => {
 			"Vy cướp câu và ra trường luôn!",
 		]);
 	});
+
+	it("hiển thị trạng thái đang chạy và hoàn tất cho các tool mua bán nhà, vay trả nợ, phá sản và kết thúc Ván chơi", () => {
+		const emptySnapshot = {
+			status: "active" as const,
+			durationMinutes: 20,
+			elapsedMs: 0,
+			remainingMs: 20 * 60_000,
+			timerRunning: true,
+			ownedHouseCount: 0,
+			totalHouses: 27,
+			players: [],
+			activeSteal: null,
+		};
+
+		const pending: AnnaUIMessage = {
+			id: "m-econ-pending",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-trade_property",
+					toolCallId: "ep1",
+					state: "input-available",
+					input: { player: "Minh", action: "buy", tile: 4 },
+				},
+				{
+					type: "tool-manage_debt",
+					toolCallId: "ep2",
+					state: "input-streaming",
+					input: { player: "Minh", action: "borrow", amount: 5 },
+				},
+				{
+					type: "tool-end_match",
+					toolCallId: "ep3",
+					state: "input-available",
+					input: {},
+				},
+			],
+		};
+
+		expect(blocksOf(pending)).toEqual([
+			{
+				kind: "tool",
+				key: "ep1",
+				card: { icon: "🏠", label: "Đang xử lý giao dịch nhà…", pending: true },
+			},
+			{
+				kind: "tool",
+				key: "ep2",
+				card: { icon: "🏦", label: "Đang cập nhật vay/trả nợ…", pending: true },
+			},
+			{
+				kind: "tool",
+				key: "ep3",
+				card: {
+					icon: "🏆",
+					label: "Đang chốt kết quả Ván chơi…",
+					pending: true,
+				},
+			},
+		]);
+
+		const completed: AnnaUIMessage = {
+			id: "m-econ-done",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-trade_property",
+					toolCallId: "e1",
+					state: "output-available",
+					input: { player: "Minh", action: "buy", tile: 39 },
+					output: {
+						ok: true,
+						action: "buy",
+						player: "Minh",
+						tile: 39,
+						tileName: "Vương quốc Tỏi Lý Sơn",
+						amount: 10,
+						price: 10,
+						rent: 5,
+						resale: 6,
+						playerCash: 5,
+						playerHouses: 14,
+						ownedHouseCount: 27,
+						totalHouses: 27,
+						warnings: [],
+						endGameSignals: [
+							{ reason: "all_houses_built", ownedHouseCount: 27 },
+						],
+						snapshot: { ...emptySnapshot, ownedHouseCount: 27 },
+					},
+				},
+				{
+					type: "tool-trade_property",
+					toolCallId: "e2",
+					state: "output-available",
+					input: { player: "Vy", action: "sell", tile: 4 },
+					output: {
+						ok: true,
+						action: "sell",
+						player: "Vy",
+						tile: 4,
+						tileName: "Cầu Cổ Lũy",
+						amount: 4,
+						price: 6,
+						rent: 2,
+						resale: 4,
+						playerCash: 9,
+						playerHouses: 2,
+						ownedHouseCount: 26,
+						totalHouses: 27,
+						warnings: [],
+						endGameSignals: [],
+						snapshot: { ...emptySnapshot, ownedHouseCount: 26 },
+					},
+				},
+				{
+					type: "tool-manage_debt",
+					toolCallId: "e3",
+					state: "output-available",
+					input: { player: "Minh", action: "borrow", amount: 5 },
+					output: {
+						ok: true,
+						action: "borrow",
+						player: "Minh",
+						amount: 5,
+						cash: 10,
+						debt: 5,
+						bankrupted: false,
+						returnedTiles: [],
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-manage_debt",
+					toolCallId: "e4",
+					state: "output-available",
+					input: { player: "Minh", action: "repay", amount: 3 },
+					output: {
+						ok: true,
+						action: "repay",
+						player: "Minh",
+						amount: 3,
+						cash: 7,
+						debt: 2,
+						bankrupted: false,
+						returnedTiles: [],
+						warnings: [],
+						endGameSignals: [],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-manage_debt",
+					toolCallId: "e5",
+					state: "output-available",
+					input: { player: "Hùng", action: "borrow", amount: 4 },
+					output: {
+						ok: true,
+						action: "borrow",
+						player: "Hùng",
+						amount: 4,
+						cash: 4,
+						debt: 10,
+						bankrupted: true,
+						returnedTiles: [1, 2],
+						warnings: [],
+						endGameSignals: [{ reason: "one_survivor", survivor: "Minh" }],
+						snapshot: emptySnapshot,
+					},
+				},
+				{
+					type: "tool-end_match",
+					toolCallId: "e6",
+					state: "output-available",
+					input: { reason: "all_houses_built" },
+					output: {
+						ok: true,
+						reason: "all_houses_built",
+						winners: ["Minh"],
+						rankings: [
+							{
+								rank: 1,
+								name: "Minh",
+								houses: 14,
+								cash: 5,
+								debt: 0,
+								propertyValue: 90,
+								netWorth: 95,
+								bankrupt: false,
+							},
+							{
+								rank: 2,
+								name: "Vy",
+								houses: 13,
+								cash: 12,
+								debt: 0,
+								propertyValue: 85,
+								netWorth: 97,
+								bankrupt: false,
+							},
+						],
+						elapsedMs: 600_000,
+						finishedAt: 600_000,
+						warnings: [],
+						snapshot: {
+							...emptySnapshot,
+							status: "finished",
+							timerRunning: false,
+						},
+					},
+				},
+				{
+					type: "tool-trade_property",
+					toolCallId: "e7",
+					state: "output-available",
+					input: { player: "Vy", action: "buy", tile: 33 },
+					output: {
+						ok: false,
+						error: "Vy không đủ tiền mặt.",
+						shortfall: 4,
+					},
+				},
+				{ type: "text", text: "Chúc mừng Minh thắng Ván chơi hôm nay nha!" },
+			],
+		};
+
+		expect(blocksOf(completed)).toEqual([
+			{
+				kind: "tool",
+				key: "e1",
+				card: {
+					icon: "🏠",
+					label: "Minh mua nhà Ô 39 (−10 tỏi)",
+					detail:
+						"Vương quốc Tỏi Lý Sơn · 27/27 nhà · Phủ kín 27 nhà — đủ điều kiện kết thúc ván",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "e2",
+				card: {
+					icon: "💰",
+					label: "Vy bán nhà Ô 4 (+4 tỏi)",
+					detail: "Cầu Cổ Lũy · 26/27 nhà",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "e3",
+				card: {
+					icon: "🏦",
+					label: "Minh vay 5 tỏi (tổng nợ 5 tỏi)",
+					detail: "Tiền mặt: 10 tỏi",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "e4",
+				card: {
+					icon: "🏦",
+					label: "Minh trả nợ 3 tỏi (còn nợ 2 tỏi)",
+					detail: "Tiền mặt: 7 tỏi",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "e5",
+				card: {
+					icon: "💥",
+					label: "Hùng phá sản (nợ 10 tỏi)",
+					detail:
+						"Thu hồi 2 nhà về Ngân hàng · Còn 1 Người chơi — đủ điều kiện kết thúc ván",
+					pending: false,
+					tone: "warning",
+				},
+			},
+			{
+				kind: "tool",
+				key: "e6",
+				card: {
+					icon: "🏆",
+					label: "Kết thúc Ván chơi — Quán quân: Minh",
+					detail: "#1 Minh: 14 nhà (95 tỏi) · #2 Vy: 13 nhà (97 tỏi)",
+					pending: false,
+				},
+			},
+			{
+				kind: "tool",
+				key: "e7",
+				card: {
+					icon: "⚠️",
+					label: "Không thể giao dịch nhà",
+					detail: "Vy không đủ tiền mặt.",
+					pending: false,
+					tone: "warning",
+				},
+			},
+			{
+				kind: "text",
+				key: "t7",
+				text: "Chúc mừng Minh thắng Ván chơi hôm nay nha!",
+			},
+		]);
+
+		const reader = createSentenceReader();
+		expect(reader.read(completed.parts, { ended: true })).toEqual([
+			"Chúc mừng Minh thắng Ván chơi hôm nay nha!",
+		]);
+	});
 });

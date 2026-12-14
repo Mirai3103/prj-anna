@@ -6,7 +6,7 @@ import {
 	START_TILE,
 	TOTAL_PROPERTY_TILES,
 } from "#/game/catalog";
-import { listOwnedProperties } from "#/game/match-helpers";
+import { computeRemainingMs, listOwnedProperties } from "#/game/match-helpers";
 import type {
 	BoardTile,
 	EndGameSignal,
@@ -123,8 +123,11 @@ export function applyBankruptcyIfNeeded(
 	return { bankrupted: true, returnedTiles };
 }
 
-/** Kiểm tra các tín hiệu kết thúc Ván chơi hiện hành (còn tối đa 1 người sống sót hoặc xây đủ 27 nhà). */
-export function detectEndGameSignals(match: MatchState): EndGameSignal[] {
+/** Kiểm tra các tín hiệu kết thúc Ván chơi hiện hành (còn tối đa 1 người sống sót, xây đủ 27 nhà hoặc hết giờ). */
+export function detectEndGameSignals(
+	match: MatchState,
+	nowMs?: number,
+): EndGameSignal[] {
 	if (match.status !== "active") return [];
 
 	const signals: EndGameSignal[] = [];
@@ -142,6 +145,10 @@ export function detectEndGameSignals(match: MatchState): EndGameSignal[] {
 			reason: "all_houses_built",
 			ownedHouseCount,
 		});
+	}
+
+	if (nowMs !== undefined && computeRemainingMs(match, nowMs) === 0) {
+		signals.push({ reason: "time_expired" });
 	}
 
 	return signals;
@@ -226,6 +233,7 @@ export function applyPlayerMove(
 	match: MatchState,
 	player: PlayerState,
 	input: MovePlayerInput,
+	nowMs?: number,
 ): { ok: true; move: AppliedMoveResult } | { ok: false; error: string } {
 	const fromTile = player.tile;
 	const resolved = resolveMoveDestination(fromTile, input);
@@ -334,7 +342,7 @@ export function applyPlayerMove(
 			startPayout,
 			rentPayment,
 			warnings,
-			endGameSignals: detectEndGameSignals(match),
+			endGameSignals: detectEndGameSignals(match, nowMs),
 		},
 	};
 }

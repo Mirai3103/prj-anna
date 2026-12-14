@@ -261,6 +261,120 @@ export function toolCardOfPart(
 				},
 			);
 
+		case "tool-trade_property":
+			return resolveToolCard(
+				part,
+				{ icon: "🏠", label: "Đang xử lý giao dịch nhà…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể giao dịch nhà",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					const details: string[] = [
+						output.tileName,
+						`${output.ownedHouseCount}/${output.totalHouses} nhà`,
+					];
+					if (
+						output.endGameSignals.some(
+							(signal) => signal.reason === "all_houses_built",
+						)
+					) {
+						details.push("Phủ kín 27 nhà — đủ điều kiện kết thúc ván");
+					}
+					return {
+						icon: output.action === "buy" ? "🏠" : "💰",
+						label:
+							output.action === "buy"
+								? `${output.player} mua nhà Ô ${output.tile} (−${output.amount} tỏi)`
+								: `${output.player} bán nhà Ô ${output.tile} (+${output.amount} tỏi)`,
+						detail: details.join(" · "),
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-manage_debt":
+			return resolveToolCard(
+				part,
+				{ icon: "🏦", label: "Đang cập nhật vay/trả nợ…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể cập nhật khoản nợ",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					if (output.bankrupted) {
+						const details: string[] = [
+							output.returnedTiles.length > 0
+								? `Thu hồi ${output.returnedTiles.length} nhà về Ngân hàng`
+								: "Loại khỏi Ván chơi",
+						];
+						if (
+							output.endGameSignals.some(
+								(signal) => signal.reason === "one_survivor",
+							)
+						) {
+							details.push("Còn 1 Người chơi — đủ điều kiện kết thúc ván");
+						}
+						return {
+							icon: "💥",
+							label: `${output.player} phá sản (nợ ${output.debt} tỏi)`,
+							detail: details.join(" · "),
+							tone: "warning",
+						};
+					}
+					return {
+						icon: "🏦",
+						label:
+							output.action === "borrow"
+								? `${output.player} vay ${output.amount} tỏi (tổng nợ ${output.debt} tỏi)`
+								: `${output.player} trả nợ ${output.amount} tỏi (còn nợ ${output.debt} tỏi)`,
+						detail: `Tiền mặt: ${output.cash} tỏi`,
+						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
+					};
+				},
+			);
+
+		case "tool-end_match":
+			return resolveToolCard(
+				part,
+				{ icon: "🏆", label: "Đang chốt kết quả Ván chơi…" },
+				(output) => {
+					if (!output.ok) {
+						return {
+							icon: "⚠️",
+							label: "Không thể kết thúc Ván chơi",
+							detail: output.error,
+							tone: "warning",
+						};
+					}
+					const label =
+						output.winners.length === 1
+							? `Kết thúc Ván chơi — Quán quân: ${output.winners[0]}`
+							: output.winners.length > 1
+								? `Kết thúc Ván chơi — Đồng hạng nhất: ${output.winners.join(", ")}`
+								: "Kết thúc Ván chơi";
+					const detail = output.rankings
+						.map(
+							(entry) =>
+								`#${entry.rank} ${entry.name}: ${entry.houses} nhà (${entry.netWorth} tỏi)`,
+						)
+						.join(" · ");
+					return {
+						icon: "🏆",
+						label,
+						...(detail ? { detail } : {}),
+					};
+				},
+			);
+
 		default:
 			return null;
 	}

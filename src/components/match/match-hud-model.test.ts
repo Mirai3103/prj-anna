@@ -348,5 +348,57 @@ describe("buildMatchHudView", () => {
 				bankrupt: false,
 			},
 		]);
+
+		// Trường hợp hòa cả số nhà lẫn tài sản ròng dùng chung computeMatchRankings (đồng hạng 1, 1, 3).
+		const tiedFallback = buildMatchHudView(
+			makeMatch({
+				status: "finished",
+				timerRunning: false,
+				timerStartedAt: null,
+				rankings: null,
+				players: [
+					{
+						name: "Minh",
+						tile: 4,
+						cash: 10,
+						debt: 0,
+						bankrupt: false,
+						inSchool: false,
+						challengeStreak: 0,
+						supportCards: [],
+						stuckCard: null,
+					},
+					{
+						name: "Vy",
+						tile: 6,
+						cash: 12,
+						debt: 2,
+						bankrupt: false,
+						inSchool: false,
+						challengeStreak: 0,
+						supportCards: [],
+						stuckCard: null,
+					},
+					{
+						name: "Hùng",
+						tile: 1,
+						cash: 5,
+						debt: 0,
+						bankrupt: false,
+						inSchool: false,
+						challengeStreak: 0,
+						supportCards: [],
+						stuckCard: null,
+					},
+				],
+				properties: { "4": "Minh", "6": "Vy", "1": "Hùng" },
+			}),
+			BASE_TIME,
+		);
+		expect(tiedFallback.rankings?.map((r) => [r.rank, r.name])).toEqual([
+			[1, "Minh"],
+			[1, "Vy"],
+			[3, "Hùng"],
+		]);
 	});
 });
