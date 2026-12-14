@@ -236,3 +236,9 @@ export interface FullMatchSnapshot {
 	qaHistory: QAEntry[];
 	rankings: PlayerRanking[] | null;
 }
+
+/** Tín hiệu kết thúc Ván chơi mà engine phát hiện sau mỗi biến động trạng thái. */
+export type EndGameSignal =
+	| { reason: "one_survivor"; survivor: string | null }
+	| { reason: "all_houses_built"; ownedHouseCount: number }
+	| { reason: "time_expired" };

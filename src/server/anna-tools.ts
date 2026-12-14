@@ -1,8 +1,20 @@
 import { type InferUITools, jsonSchema, tool, type UIMessage } from "ai";
 import type { Db } from "#/db";
 import {
+	type DrawQuestionInput,
+	type DrawQuestionResult,
+	drawQuestion,
 	type GetGameStateResult,
 	getGameState,
+	type RecordMoveAndTileInput,
+	type RecordMoveAndTileResult,
+	type RecordQuestionResultInput,
+	type RecordQuestionResultOutput,
+	type ResolveStealInput,
+	type ResolveStealResult,
+	recordMoveAndTile,
+	recordQuestionResult,
+	resolveSteal,
 	type StartMatchInput,
 	type StartMatchResult,
 	startMatch,
@@ -92,6 +104,170 @@ export function createAnnaTools({
 			}),
 			execute: async (): Promise<GetGameStateResult> =>
 				getGameState(db, conversationId, now()),
+		}),
+
+		record_move_and_tile: tool({
+			description:
+				"Ghi nhận Người chơi di chuyển đến một ô trên bàn cờ (theo ô đích 0–39 hoặc số bước). Tự động tính thưởng đi qua hoặc dừng Ô 0 (thu 1 tỏi từ mỗi Người chơi khác, tự tăng nợ nếu hết tiền và kiểm tra phá sản khi nợ vượt 9 tỏi), trừ tiền thuê nếu dừng trên ô đất đã có chủ (báo thiếu tiền nếu không đủ tiền mặt), và trả cảnh báo mềm nếu di chuyển khi đang bị phạt ở Trường học.",
+			inputSchema: jsonSchema<RecordMoveAndTileInput>({
+				type: "object",
+				properties: {
+					player: {
+						type: "string",
+						description: "Tên Người chơi đang di chuyển.",
+					},
+					targetTile: {
+						type: "integer",
+						minimum: 0,
+						maximum: 39,
+						description:
+							"Chỉ số ô đích (0–39) nếu Người điều phối báo thẳng ô dừng chân.",
+					},
+					steps: {
+						type: "integer",
+						minimum: 1,
+						description:
+							"Số bước đi tiến lên trên bàn cờ (dùng khi không chỉ định targetTile).",
+					},
+					passedStart: {
+						type: "boolean",
+						description:
+							"Ghi đè thủ công cờ đi qua/dừng Ô 0 khi cần điều chỉnh tình huống thực tế trên bàn.",
+					},
+				},
+				required: ["player"],
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<RecordMoveAndTileResult> =>
+				recordMoveAndTile(db, conversationId, input, now()),
+		}),
+
+		draw_question: tool({
+			description:
+				"Rút một câu hỏi mẫu từ bộ dữ liệu theo chủ đề ô Đất câu hỏi và độ khó Dễ (easy) / Vừa (medium) / Khó (hard) khi chơi không dùng thẻ giấy. Tự tránh lặp lại các mức đã sai nếu Người chơi đang bị kẹt thẻ câu hỏi và ưu tiên câu chưa từng hỏi trong Ván chơi.",
+			inputSchema: jsonSchema<DrawQuestionInput>({
+				type: "object",
+				properties: {
+					player: {
+						type: "string",
+						description:
+							"Tên Người chơi đang bốc câu hỏi (nên truyền để tự kiểm tra ô hiện tại và các mức đã sai của thẻ kẹt).",
+					},
+					tile: {
+						type: "integer",
+						minimum: 0,
+						maximum: 39,
+						description:
+							"Chỉ số ô bàn cờ (0–39) để ưu tiên câu hỏi đúng chủ đề; mặc định lấy ô hiện tại của Người chơi.",
+					},
+					difficulty: {
+						type: "string",
+						enum: ["easy", "medium", "hard"],
+						description:
+							"Độ khó Người chơi chọn: easy (Dễ, 1 tỏi), medium (Vừa, 2 tỏi) hoặc hard (Khó, 3 tỏi). Bỏ trống sẽ tự chọn mức còn lại nếu đang kẹt thẻ.",
+					},
+				},
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<DrawQuestionResult> =>
+				drawQuestion(db, conversationId, input, random),
+		}),
+
+		record_question_result: tool({
+			description:
+				"Ghi nhận kết quả một lượt hỏi–đáp (hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê trong một bước nếu truyền tile khác ô hiện tại hoặc steps). Tự đối chiếu với bộ câu hỏi mẫu nếu khớp hoặc chấp nhận câu hỏi đọc từ thẻ giấy tự do, lưu lịch sử hỏi–đáp, thưởng 1/2/3 tỏi (Dễ/Vừa/Khó) kèm thông tin mua nhà nếu đúng, hoặc mở quyền cướp và tự động phạt vào Trường học (Ô 10) nếu sai đủ cả 3 mức độ.",
+			inputSchema: jsonSchema<RecordQuestionResultInput>({
+				type: "object",
+				properties: {
+					player: {
+						type: "string",
+						description: "Tên Người chơi trả lời câu hỏi.",
+					},
+					tile: {
+						type: "integer",
+						minimum: 0,
+						maximum: 39,
+						description:
+							"Chỉ số ô đích (0–39). Nếu khác ô hiện tại của Người chơi, tool tự thực hiện luôn bước di chuyển, tính Ô 0 và tiền thuê trước khi ghi nhận hỏi–đáp.",
+					},
+					steps: {
+						type: "integer",
+						minimum: 1,
+						description:
+							"Số bước di chuyển (dùng khi tường thuật gộp đi N bước rồi trả lời câu hỏi).",
+					},
+					passedStart: {
+						type: "boolean",
+						description:
+							"Ghi đè thủ công cờ đi qua/dừng Ô 0 khi thực hiện di chuyển gộp.",
+					},
+					difficulty: {
+						type: "string",
+						enum: ["easy", "medium", "hard"],
+						description:
+							"Độ khó câu hỏi: easy (Dễ, 1 tỏi), medium (Vừa, 2 tỏi), hard (Khó, 3 tỏi).",
+					},
+					question: {
+						type: "string",
+						description:
+							"Nội dung câu hỏi (từ thẻ giấy hoặc từ draw_question).",
+					},
+					playerAnswer: {
+						type: "string",
+						description: "Câu trả lời của Người chơi.",
+					},
+					correct: {
+						type: "boolean",
+						description: "Kết quả chấm đúng (true) hay sai (false).",
+					},
+					explanation: {
+						type: "string",
+						description:
+							"Giải thích ngắn gọn bằng tiếng Việt (nếu bỏ trống và câu hỏi khớp bộ mẫu sẽ tự điền từ bộ mẫu).",
+					},
+					cardRef: {
+						type: "string",
+						description: "Mã tham chiếu thẻ câu hỏi nếu có.",
+					},
+				},
+				required: [
+					"player",
+					"difficulty",
+					"question",
+					"playerAnswer",
+					"correct",
+				],
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<RecordQuestionResultOutput> =>
+				recordQuestionResult(db, conversationId, input, now()),
+		}),
+
+		resolve_steal: tool({
+			description:
+				"Xử lý một Người chơi khác cướp câu hỏi đang mở sau khi có người trả lời sai. Nếu cướp đúng (mặc định true), tự động cộng tiền thưởng tương ứng độ khó cho người cướp, ghi nhận vào lịch sử hỏi–đáp, và giải phóng ngay khỏi Trường học nếu người cướp đang bị phạt.",
+			inputSchema: jsonSchema<ResolveStealInput>({
+				type: "object",
+				properties: {
+					stealer: {
+						type: "string",
+						description: "Tên Người chơi cướp câu hỏi.",
+					},
+					correct: {
+						type: "boolean",
+						description:
+							"Người cướp trả lời đúng (true, mặc định) hay sai (false, vẫn giữ cơ hội cướp mở).",
+					},
+					stealerAnswer: {
+						type: "string",
+						description: "Câu trả lời của người cướp (nếu cần ghi chú).",
+					},
+				},
+				required: ["stealer"],
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<ResolveStealResult> =>
+				resolveSteal(db, conversationId, input, now()),
 		}),
 	};
 }

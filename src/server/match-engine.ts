@@ -2,10 +2,17 @@ import { eq } from "drizzle-orm";
 import type { Db } from "#/db";
 import { matches } from "#/db/schema";
 import {
+	BOARD_SIZE,
 	DEFAULT_DURATION_MINUTES,
 	DEFAULT_STARTING_CASH,
+	drawCatalogQuestion,
+	findCatalogQuestion,
+	getTile,
 	MAX_PLAYERS,
 	MIN_PLAYERS,
+	normalizeVietnamese,
+	QUESTION_REWARDS,
+	SCHOOL_TILE,
 	START_TILE,
 } from "#/game/catalog";
 import {
@@ -14,9 +21,31 @@ import {
 } from "#/game/match-helpers";
 import type {
 	CompactMatchSnapshot,
+	EndGameSignal,
 	FullMatchSnapshot,
 	MatchState,
+	PropertyPrice,
+	QAEntry,
+	QuestionDifficulty,
+	QuestionEntry,
 } from "#/game/types";
+import {
+	ALL_DIFFICULTIES,
+	type AppliedMoveResult,
+	applyPlayerMove,
+	DIFFICULTY_LABELS,
+	findPlayer,
+	type RentPaymentSummary,
+	type StartPayoutSummary,
+	type TileInfo,
+} from "./match-rules-shared";
+
+export {
+	applyBankruptcyIfNeeded,
+	applyPlayerMove,
+	detectEndGameSignals,
+	findPlayer,
+} from "./match-rules-shared";
 
 export interface StartMatchInput {
 	players: string[];
@@ -215,5 +244,680 @@ export async function getGameState(
 		ok: true,
 		hasMatch: true,
 		match: buildFullMatchSnapshot(match, now.getTime()),
+	};
+}
+
+export interface RecordMoveAndTileInput {
+	player: string;
+	targetTile?: number;
+	steps?: number;
+	passedStart?: boolean;
+}
+
+export type RecordMoveAndTileResult =
+	| {
+			ok: true;
+			player: string;
+			fromTile: number;
+			toTile: number;
+			passedStart: boolean;
+			tile: TileInfo;
+			startPayout: StartPayoutSummary | null;
+			rentPayment: RentPaymentSummary | null;
+			warnings: string[];
+			endGameSignals: EndGameSignal[];
+			snapshot: CompactMatchSnapshot;
+	  }
+	| {
+			ok: false;
+			error: string;
+			snapshot?: CompactMatchSnapshot;
+	  };
+
+/**
+ * Di chuyển một Người chơi tới ô đích (hoặc theo số bước), tự động xử lý vòng qua Ô 0
+ * (kèm tự tăng nợ & phá sản), tiền thuê nhà khi dừng trên ô đã có chủ, và cảnh báo mềm theo ADR-0004.
+ */
+export async function recordMoveAndTile(
+	db: Db,
+	conversationId: string,
+	input: RecordMoveAndTileInput,
+	now: Date,
+): Promise<RecordMoveAndTileResult> {
+	const nowMs = now.getTime();
+	const match = await loadMatch(db, conversationId);
+	if (!match) {
+		return {
+			ok: false,
+			error:
+				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
+		};
+	}
+
+	const player = findPlayer(match, input.player);
+	if (!player) {
+		return {
+			ok: false,
+			error: `Không tìm thấy Người chơi "${input.player}" trong Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (player.bankrupt) {
+		return {
+			ok: false,
+			error: `Người chơi ${player.name} đã phá sản và rời khỏi Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const applied = applyPlayerMove(match, player, {
+		targetTile: input.targetTile,
+		steps: input.steps,
+		passedStart: input.passedStart,
+	});
+	if (!applied.ok) {
+		return {
+			ok: false,
+			error: applied.error,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	await saveMatch(db, conversationId, match, now);
+
+	return {
+		ok: true,
+		player: player.name,
+		...applied.move,
+		snapshot: buildCompactSnapshot(match, nowMs),
+	};
+}
+
+export interface DrawQuestionInput {
+	player?: string;
+	tile?: number;
+	difficulty?: QuestionDifficulty;
+}
+
+export type DrawQuestionResult =
+	| {
+			ok: true;
+			player: string | null;
+			tile: number | null;
+			tileName: string | null;
+			theme: string;
+			themeMatched: boolean;
+			difficulty: QuestionDifficulty;
+			reward: number;
+			questionId: string;
+			question: string;
+			answer: string;
+			explanation: string;
+			remainingDifficulties: QuestionDifficulty[];
+			warnings: string[];
+	  }
+	| {
+			ok: false;
+			error: string;
+			failedDifficulties?: QuestionDifficulty[];
+			remainingDifficulties?: QuestionDifficulty[];
+	  };
+
+/**
+ * Rút một câu hỏi mẫu từ bộ dữ liệu theo chủ đề ô và độ khó Dễ / Vừa / Khó.
+ * Tôn trọng các mức độ còn lại nếu Người chơi đang kẹt thẻ câu hỏi ở ô đó và tránh lặp câu đã hỏi.
+ */
+export async function drawQuestion(
+	db: Db,
+	conversationId: string,
+	input: DrawQuestionInput,
+	random: () => number,
+): Promise<DrawQuestionResult> {
+	const match = await loadMatch(db, conversationId);
+	const warnings: string[] = [];
+
+	let resolvedPlayerName: string | null = null;
+	let playerTile: number | null = null;
+	let stuckCard: {
+		tile: number;
+		failedDifficulties: QuestionDifficulty[];
+	} | null = null;
+
+	if (input.player !== undefined) {
+		if (!match) {
+			return {
+				ok: false,
+				error:
+					"Cuộc trò chuyện này chưa có Ván chơi nào để tra cứu thông tin Người chơi.",
+			};
+		}
+		const found = findPlayer(match, input.player);
+		if (!found) {
+			return {
+				ok: false,
+				error: `Không tìm thấy Người chơi "${input.player}" trong Ván chơi.`,
+			};
+		}
+		resolvedPlayerName = found.name;
+		playerTile = found.tile;
+		stuckCard = found.stuckCard;
+	}
+
+	const tileIndex = input.tile !== undefined ? input.tile : playerTile;
+	let tileTheme: string | undefined;
+	let tileName: string | null = null;
+
+	if (tileIndex !== null) {
+		if (
+			!Number.isInteger(tileIndex) ||
+			tileIndex < 0 ||
+			tileIndex >= BOARD_SIZE
+		) {
+			return {
+				ok: false,
+				error: `Chỉ số ô không hợp lệ (${tileIndex}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
+			};
+		}
+		const tile = getTile(tileIndex);
+		if (tile) {
+			tileName = tile.name;
+			if (tile.kind === "property") {
+				tileTheme = tile.theme;
+			} else {
+				warnings.push(
+					`Ô ${tile.index} (${tile.name}) không phải ô Đất câu hỏi, vẫn rút câu hỏi mẫu theo độ khó yêu cầu.`,
+				);
+			}
+		}
+	}
+
+	const activeStuck =
+		stuckCard !== null && (tileIndex === null || stuckCard.tile === tileIndex)
+			? stuckCard
+			: null;
+
+	const remainingDifficulties: QuestionDifficulty[] = activeStuck
+		? ALL_DIFFICULTIES.filter(
+				(diff) => !activeStuck.failedDifficulties.includes(diff),
+			)
+		: [...ALL_DIFFICULTIES];
+
+	let difficulty = input.difficulty;
+	if (difficulty === undefined) {
+		difficulty = remainingDifficulties[0] ?? "easy";
+	} else if (!ALL_DIFFICULTIES.includes(difficulty)) {
+		return {
+			ok: false,
+			error: `Độ khó không hợp lệ ("${String(difficulty)}"). Chỉ hỗ trợ easy (Dễ), medium (Vừa) hoặc hard (Khó).`,
+		};
+	} else if (activeStuck?.failedDifficulties.includes(difficulty)) {
+		const remainingText = remainingDifficulties
+			.map((d) => DIFFICULTY_LABELS[d])
+			.join(", ");
+		return {
+			ok: false,
+			error: `${resolvedPlayerName ?? "Người chơi"} đã trả lời sai mức ${DIFFICULTY_LABELS[difficulty]} ở thẻ hiện tại. Hãy chọn mức còn lại: ${remainingText}.`,
+			failedDifficulties: [...activeStuck.failedDifficulties],
+			remainingDifficulties,
+		};
+	}
+
+	const excludeQuestions = match
+		? match.qaHistory.map((entry) => entry.question)
+		: [];
+	const drawn = drawCatalogQuestion({
+		difficulty,
+		theme: tileTheme,
+		excludeQuestions,
+		random,
+	});
+	if (!drawn) {
+		return {
+			ok: false,
+			error: `Không tìm thấy câu hỏi mức ${DIFFICULTY_LABELS[difficulty]} trong bộ dữ liệu mẫu.`,
+		};
+	}
+
+	const themeMatched = tileTheme
+		? normalizeVietnamese(drawn.theme) === normalizeVietnamese(tileTheme)
+		: true;
+
+	return {
+		ok: true,
+		player: resolvedPlayerName,
+		tile: tileIndex,
+		tileName,
+		theme: drawn.theme,
+		themeMatched,
+		difficulty: drawn.difficulty,
+		reward: QUESTION_REWARDS[drawn.difficulty],
+		questionId: drawn.id,
+		question: drawn.question,
+		answer: drawn.answer,
+		explanation: drawn.explanation,
+		remainingDifficulties,
+		warnings,
+	};
+}
+
+export interface PurchaseOptionSummary {
+	tile: number;
+	tileName: string;
+	price: PropertyPrice;
+	rent: number;
+	resale: number;
+	unowned: boolean;
+	owner: string | null;
+	affordable: boolean;
+	shortfall: number;
+}
+
+export interface RecordQuestionResultInput {
+	player: string;
+	tile?: number;
+	steps?: number;
+	passedStart?: boolean;
+	difficulty: QuestionDifficulty;
+	question: string;
+	playerAnswer: string;
+	correct: boolean;
+	explanation?: string;
+	cardRef?: string;
+}
+
+export type RecordQuestionResultOutput =
+	| {
+			ok: true;
+			player: string;
+			tile: number;
+			tileName: string;
+			difficulty: QuestionDifficulty;
+			correct: boolean;
+			reward: number;
+			move: AppliedMoveResult | null;
+			catalogMatch: QuestionEntry | null;
+			purchaseOption: PurchaseOptionSummary | null;
+			stealOpened: boolean;
+			sentToSchool: boolean;
+			remainingDifficulties: QuestionDifficulty[];
+			qaEntry: QAEntry;
+			warnings: string[];
+			endGameSignals: EndGameSignal[];
+			snapshot: CompactMatchSnapshot;
+	  }
+	| {
+			ok: false;
+			error: string;
+			snapshot?: CompactMatchSnapshot;
+	  };
+
+/**
+ * Ghi nhận kết quả một lượt hỏi–đáp (hỗ trợ gộp luôn bước di chuyển đến ô trong cùng lời gọi).
+ * Đối chiếu bộ câu hỏi mẫu nếu khớp hoặc chấp nhận câu hỏi thẻ giấy tự do, lưu lịch sử hỏi–đáp,
+ * thưởng 1/2/3 tỏi khi đúng, hoặc mở quyền cướp + phạt vào Ô 10 sau 3 mức sai.
+ */
+export async function recordQuestionResult(
+	db: Db,
+	conversationId: string,
+	input: RecordQuestionResultInput,
+	now: Date,
+): Promise<RecordQuestionResultOutput> {
+	const nowMs = now.getTime();
+	const match = await loadMatch(db, conversationId);
+	if (!match) {
+		return {
+			ok: false,
+			error:
+				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
+		};
+	}
+
+	const player = findPlayer(match, input.player);
+	if (!player) {
+		return {
+			ok: false,
+			error: `Không tìm thấy Người chơi "${input.player}" trong Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (player.bankrupt) {
+		return {
+			ok: false,
+			error: `Người chơi ${player.name} đã phá sản và rời khỏi Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (!ALL_DIFFICULTIES.includes(input.difficulty)) {
+		return {
+			ok: false,
+			error: `Độ khó không hợp lệ ("${String(input.difficulty)}"). Chỉ hỗ trợ easy (Dễ), medium (Vừa) hoặc hard (Khó).`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const questionText =
+		typeof input.question === "string" ? input.question.trim() : "";
+	if (!questionText) {
+		return {
+			ok: false,
+			error: "Nội dung câu hỏi không được để trống.",
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const warnings: string[] = [];
+	const endGameSignals: EndGameSignal[] = [];
+	let move: AppliedMoveResult | null = null;
+
+	const shouldMove =
+		input.steps !== undefined ||
+		(input.tile !== undefined && input.tile !== player.tile) ||
+		input.passedStart === true;
+
+	if (shouldMove) {
+		const applied = applyPlayerMove(match, player, {
+			targetTile: input.tile,
+			steps: input.steps,
+			passedStart: input.passedStart,
+		});
+		if (!applied.ok) {
+			return {
+				ok: false,
+				error: applied.error,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+		move = applied.move;
+		warnings.push(...applied.move.warnings);
+		endGameSignals.push(...applied.move.endGameSignals);
+	} else if (input.tile !== undefined) {
+		if (
+			!Number.isInteger(input.tile) ||
+			input.tile < 0 ||
+			input.tile >= BOARD_SIZE
+		) {
+			return {
+				ok: false,
+				error: `Chỉ số ô không hợp lệ (${input.tile}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
+				snapshot: buildCompactSnapshot(match, nowMs),
+			};
+		}
+	}
+
+	const qaTile = player.tile;
+	const tile = getTile(qaTile);
+	const tileName = tile?.name ?? `Ô ${qaTile}`;
+
+	if (tile && tile.kind !== "property") {
+		warnings.push(
+			`Ô ${qaTile} (${tileName}) không phải ô Đất câu hỏi, vẫn ghi nhận kết quả hỏi–đáp theo tường thuật.`,
+		);
+	}
+
+	const catalogMatch =
+		findCatalogQuestion(questionText, input.difficulty) ??
+		findCatalogQuestion(questionText);
+	const resolvedExplanation =
+		input.explanation?.trim() || catalogMatch?.explanation || "";
+	const resolvedCardRef = input.cardRef?.trim() || catalogMatch?.id;
+
+	const baseReward = QUESTION_REWARDS[input.difficulty];
+	let reward = 0;
+	let purchaseOption: PurchaseOptionSummary | null = null;
+	let stealOpened = false;
+	let sentToSchool = false;
+	let remainingDifficulties: QuestionDifficulty[] = [];
+
+	if (input.correct) {
+		reward = baseReward;
+		player.cash += reward;
+		player.stuckCard = null;
+		if (match.activeSteal?.status === "open") {
+			match.activeSteal = null;
+		}
+
+		if (tile?.kind === "property") {
+			const owner = match.properties[String(qaTile)] ?? null;
+			if (owner === null) {
+				const affordable = player.cash >= tile.price;
+				purchaseOption = {
+					tile: tile.index,
+					tileName: tile.name,
+					price: tile.price,
+					rent: tile.rent,
+					resale: tile.resale,
+					unowned: true,
+					owner: null,
+					affordable,
+					shortfall: affordable ? 0 : tile.price - player.cash,
+				};
+			} else {
+				purchaseOption = {
+					tile: tile.index,
+					tileName: tile.name,
+					price: tile.price,
+					rent: tile.rent,
+					resale: tile.resale,
+					unowned: false,
+					owner,
+					affordable: false,
+					shortfall: 0,
+				};
+			}
+		}
+	} else {
+		stealOpened = true;
+		if (player.stuckCard && player.stuckCard.tile === qaTile) {
+			if (player.stuckCard.failedDifficulties.includes(input.difficulty)) {
+				warnings.push(
+					`${player.name} đã từng sai mức ${DIFFICULTY_LABELS[input.difficulty]} trên thẻ ở Ô ${qaTile} trước đó.`,
+				);
+			} else {
+				player.stuckCard.failedDifficulties.push(input.difficulty);
+			}
+			if (resolvedCardRef && !player.stuckCard.cardRef) {
+				player.stuckCard.cardRef = resolvedCardRef;
+			}
+		} else {
+			player.stuckCard = {
+				tile: qaTile,
+				...(resolvedCardRef ? { cardRef: resolvedCardRef } : {}),
+				failedDifficulties: [input.difficulty],
+			};
+		}
+
+		match.activeSteal = {
+			tile: qaTile,
+			difficulty: input.difficulty,
+			question: questionText,
+			originalPlayer: player.name,
+			reward: baseReward,
+			status: "open",
+			stealer: null,
+		};
+
+		const failedAllThree = ALL_DIFFICULTIES.every((diff) =>
+			player.stuckCard?.failedDifficulties.includes(diff),
+		);
+		if (failedAllThree) {
+			sentToSchool = true;
+			// Phạt vào thẳng Ô 10 (Trường học), tuyệt đối không tính đi qua Ô 0.
+			player.tile = SCHOOL_TILE;
+			player.inSchool = true;
+			player.stuckCard = null;
+			remainingDifficulties = [];
+		} else {
+			remainingDifficulties = ALL_DIFFICULTIES.filter(
+				(diff) => !player.stuckCard?.failedDifficulties.includes(diff),
+			);
+		}
+	}
+
+	const qaEntry: QAEntry = {
+		id: `qa-${match.qaHistory.length + 1}`,
+		timestamp: nowMs,
+		player: player.name,
+		tile: qaTile,
+		difficulty: input.difficulty,
+		question: questionText,
+		playerAnswer:
+			typeof input.playerAnswer === "string" ? input.playerAnswer.trim() : "",
+		correct: input.correct,
+		explanation: resolvedExplanation,
+		stealer: null,
+	};
+	match.qaHistory.push(qaEntry);
+
+	await saveMatch(db, conversationId, match, now);
+
+	return {
+		ok: true,
+		player: player.name,
+		tile: qaTile,
+		tileName,
+		difficulty: input.difficulty,
+		correct: input.correct,
+		reward,
+		move,
+		catalogMatch,
+		purchaseOption,
+		stealOpened,
+		sentToSchool,
+		remainingDifficulties,
+		qaEntry,
+		warnings,
+		endGameSignals,
+		snapshot: buildCompactSnapshot(match, nowMs),
+	};
+}
+
+export interface ResolveStealInput {
+	stealer: string;
+	correct?: boolean;
+	stealerAnswer?: string;
+}
+
+export type ResolveStealResult =
+	| {
+			ok: true;
+			stealer: string;
+			originalPlayer: string;
+			tile: number;
+			difficulty: QuestionDifficulty;
+			correct: boolean;
+			reward: number;
+			escapedSchool: boolean;
+			warnings: string[];
+			snapshot: CompactMatchSnapshot;
+	  }
+	| {
+			ok: false;
+			error: string;
+			snapshot?: CompactMatchSnapshot;
+	  };
+
+/**
+ * Xử lý một Người chơi khác cướp câu hỏi đang mở sau khi có người trả lời sai.
+ * Nếu cướp đúng: cộng thưởng tương ứng độ khó, cập nhật người cướp vào lịch sử hỏi–đáp,
+ * và giải phóng ngay khỏi Trường học nếu người cướp đang bị phạt.
+ */
+export async function resolveSteal(
+	db: Db,
+	conversationId: string,
+	input: ResolveStealInput,
+	now: Date,
+): Promise<ResolveStealResult> {
+	const nowMs = now.getTime();
+	const match = await loadMatch(db, conversationId);
+	if (!match) {
+		return {
+			ok: false,
+			error:
+				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
+		};
+	}
+
+	const activeSteal = match.activeSteal;
+	if (!activeSteal || activeSteal.status !== "open") {
+		return {
+			ok: false,
+			error: "Hiện không có câu hỏi nào đang mở quyền cướp.",
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const stealer = findPlayer(match, input.stealer);
+	if (!stealer) {
+		return {
+			ok: false,
+			error: `Không tìm thấy Người chơi "${input.stealer}" trong Ván chơi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (stealer.bankrupt) {
+		return {
+			ok: false,
+			error: `Người chơi ${stealer.name} đã phá sản nên không thể cướp câu hỏi.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	if (stealer.name === activeSteal.originalPlayer) {
+		return {
+			ok: false,
+			error: `${stealer.name} là người vừa trả lời sai câu này nên không thể tự cướp câu hỏi của chính mình.`,
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const isCorrect = input.correct ?? true;
+	let reward = 0;
+	let escapedSchool = false;
+
+	if (isCorrect) {
+		reward = activeSteal.reward;
+		stealer.cash += reward;
+
+		if (stealer.inSchool) {
+			stealer.inSchool = false;
+			escapedSchool = true;
+		}
+
+		activeSteal.status = "resolved";
+		activeSteal.stealer = stealer.name;
+
+		for (let i = match.qaHistory.length - 1; i >= 0; i -= 1) {
+			const entry = match.qaHistory[i];
+			if (
+				entry &&
+				!entry.correct &&
+				entry.stealer === null &&
+				entry.player === activeSteal.originalPlayer &&
+				entry.tile === activeSteal.tile &&
+				entry.difficulty === activeSteal.difficulty
+			) {
+				entry.stealer = stealer.name;
+				break;
+			}
+		}
+
+		await saveMatch(db, conversationId, match, now);
+	}
+
+	return {
+		ok: true,
+		stealer: stealer.name,
+		originalPlayer: activeSteal.originalPlayer,
+		tile: activeSteal.tile,
+		difficulty: activeSteal.difficulty,
+		correct: isCorrect,
+		reward,
+		escapedSchool,
+		warnings: [],
+		snapshot: buildCompactSnapshot(match, nowMs),
 	};
 }
