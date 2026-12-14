@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { anna } from "#/character/anna";
 import { conversations } from "#/db/schema";
 import { MAX_STEPS_PER_TURN } from "./backend";
-import { loadMatch } from "./match-engine";
+import { loadMatch } from "./match-store";
 import {
+	findToolOutput,
 	readAll,
 	setupBackend,
 	textStream,
@@ -59,11 +60,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 			}),
 		);
 
-		const toolOutputChunk = chunks.find(
-			(chunk) =>
-				chunk.type === "tool-output-available" &&
-				chunk.toolCallId === "c-start",
-		);
+		const toolOutputChunk = findToolOutput(chunks, "c-start");
 		expect(toolOutputChunk).toMatchObject({
 			type: "tool-output-available",
 			toolCallId: "c-start",
@@ -235,11 +232,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 		);
 
 		const outputById = (toolCallId: string) =>
-			chunks.find(
-				(chunk) =>
-					chunk.type === "tool-output-available" &&
-					chunk.toolCallId === toolCallId,
-			);
+			findToolOutput(chunks, toolCallId);
 
 		expect(outputById("c-one")).toMatchObject({ output: { ok: false } });
 		expect(outputById("c-seven")).toMatchObject({ output: { ok: false } });
@@ -295,16 +288,12 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 			}),
 		);
 
-		const readBefore = chunks.find(
-			(c) => c.type === "tool-output-available" && c.toolCallId === "c-read-1",
-		);
+		const readBefore = findToolOutput(chunks, "c-read-1");
 		expect(readBefore).toMatchObject({
 			output: { ok: true, hasMatch: false, match: null },
 		});
 
-		const readAfter = chunks.find(
-			(c) => c.type === "tool-output-available" && c.toolCallId === "c-read-2",
-		);
+		const readAfter = findToolOutput(chunks, "c-read-2");
 		expect(readAfter).toMatchObject({
 			output: {
 				ok: true,

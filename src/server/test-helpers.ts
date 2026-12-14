@@ -1,5 +1,5 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import type { UIMessage } from "ai";
+import type { UIMessage, UIMessageChunk } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { createDb } from "#/db";
 import { createBackend } from "./backend";
@@ -54,6 +54,32 @@ export function tickingClock(startMs = Date.UTC(2026, 0, 1)) {
 		time += 1000;
 		return new Date(time);
 	};
+}
+
+/** A deterministic clock that can be advanced or set explicitly for timer/duration tests. */
+export function controllableClock(initialMs = Date.UTC(2026, 5, 1, 9, 0, 0)) {
+	let currentMs = initialMs;
+	return {
+		now: () => new Date(currentMs),
+		advance(deltaMs: number) {
+			currentMs += deltaMs;
+		},
+		set(ms: number) {
+			currentMs = ms;
+		},
+		current: () => currentMs,
+	};
+}
+
+/** Finds the `tool-output-available` chunk matching a given `toolCallId`. */
+export function findToolOutput(
+	chunks: readonly UIMessageChunk[],
+	toolCallId: string,
+) {
+	return chunks.find(
+		(chunk) =>
+			chunk.type === "tool-output-available" && chunk.toolCallId === toolCallId,
+	);
 }
 
 /** A random source that returns `values` in turn. */

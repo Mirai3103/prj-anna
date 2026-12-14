@@ -193,7 +193,7 @@ export function createAnnaTools({
 				additionalProperties: false,
 			}),
 			execute: async (input): Promise<DrawQuestionResult> =>
-				drawQuestion(db, conversationId, input, random),
+				drawQuestion(db, conversationId, input, random, now()),
 		}),
 
 		record_question_result: tool({
@@ -280,10 +280,6 @@ export function createAnnaTools({
 						type: "boolean",
 						description:
 							"Người cướp trả lời đúng (true, mặc định) hay sai (false, vẫn giữ cơ hội cướp mở).",
-					},
-					stealerAnswer: {
-						type: "string",
-						description: "Câu trả lời của người cướp (nếu cần ghi chú).",
 					},
 				},
 				required: ["stealer"],

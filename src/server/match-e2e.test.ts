@@ -4,6 +4,8 @@ import { anna } from "#/character/anna";
 import { blocksOf } from "#/components/chat/tool-cards";
 import { createSentenceReader } from "#/components/stage/spoken-sentences";
 import {
+	controllableClock,
+	findToolOutput,
 	readAll,
 	rollDiceCall,
 	sequence,
@@ -11,18 +13,6 @@ import {
 	textStream,
 	toolCallStream,
 } from "./test-helpers";
-
-/** Đồng hồ kiểm soát chính xác theo mili-giây để kiểm chứng thời lượng Ván chơi không bị trôi. */
-function controllableClock(initialMs = Date.UTC(2026, 5, 1, 9, 0, 0)) {
-	let currentMs = initialMs;
-	return {
-		now: () => new Date(currentMs),
-		advance(deltaMs: number) {
-			currentMs += deltaMs;
-		},
-		current: () => currentMs,
-	};
-}
 
 /**
  * Kiểm chứng bất biến tiền tố prompt-caching (ADR-0005):
@@ -179,7 +169,6 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 					stream: toolCallStream("t5-steal", "resolve_steal", {
 						stealer: "Lan Anh",
 						correct: true,
-						stealerAnswer: "Núi Thiên Ấn và sông Trà Khúc",
 					}),
 				},
 				{
@@ -445,11 +434,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				text: "Minh đi vòng qua Ô Bắt đầu tới ô 2 Thành cổ Quảng Ngãi luôn nhé!",
 			}),
 		);
-		const passStartOutput = turn9Chunks.find(
-			(chunk) =>
-				chunk.type === "tool-output-available" &&
-				chunk.toolCallId === "t9-pass-start",
-		);
+		const passStartOutput = findToolOutput(turn9Chunks, "t9-pass-start");
 		expect(passStartOutput).toMatchObject({
 			output: {
 				ok: true,
@@ -483,11 +468,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				text: "Chỉnh Lan Anh sang ô 11 do nghe nhầm, xem trạng thái rồi kết thúc Ván chơi giúp mình.",
 			}),
 		);
-		const readStateOutput = turn10Chunks.find(
-			(chunk) =>
-				chunk.type === "tool-output-available" &&
-				chunk.toolCallId === "t10-read",
-		);
+		const readStateOutput = findToolOutput(turn10Chunks, "t10-read");
 		expect(readStateOutput).toMatchObject({
 			output: {
 				ok: true,
@@ -764,11 +745,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				text: "Tạo ván An và Bình, Bình đang ở Trường học nhưng báo đi 2 bước",
 			}),
 		);
-		const softWarnOutput = softWarnChunks.find(
-			(chunk) =>
-				chunk.type === "tool-output-available" &&
-				chunk.toolCallId === "m-soft-warn",
-		);
+		const softWarnOutput = findToolOutput(softWarnChunks, "m-soft-warn");
 		expect(softWarnOutput).toMatchObject({
 			output: {
 				ok: true,

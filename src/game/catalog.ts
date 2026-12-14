@@ -36,6 +36,20 @@ export const PROPERTY_ECONOMICS: Record<
 	10: { rent: 5, resale: 6 },
 };
 
+/** Danh sách đầy đủ 3 mức độ câu hỏi theo thứ tự tăng dần. */
+export const ALL_DIFFICULTIES: readonly QuestionDifficulty[] = [
+	"easy",
+	"medium",
+	"hard",
+];
+
+/** Nhãn tiếng Việt tương ứng cho từng mức độ câu hỏi. */
+export const DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
+	easy: "Dễ",
+	medium: "Vừa",
+	hard: "Khó",
+};
+
 /** Tiền thưởng (tỏi) khi trả lời đúng câu hỏi theo độ khó. */
 export const QUESTION_REWARDS: Record<QuestionDifficulty, number> = {
 	easy: 1,

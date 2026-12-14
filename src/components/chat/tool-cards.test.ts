@@ -567,6 +567,7 @@ describe("ánh xạ thẻ tóm tắt tool trong khung trò chuyện", () => {
 						reward: 3,
 						escapedSchool: true,
 						warnings: [],
+						endGameSignals: [],
 						snapshot: emptySnapshot,
 					},
 				},

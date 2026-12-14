@@ -1,12 +1,6 @@
-import type { QuestionDifficulty } from "#/game/types";
+import { DIFFICULTY_LABELS } from "#/game/catalog";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage } from "#/server/anna-tools";
-
-const DIFFICULTY_TEXT: Record<QuestionDifficulty, string> = {
-	easy: "Dễ",
-	medium: "Vừa",
-	hard: "Khó",
-};
 
 export interface ToolCardView {
 	icon: string;
@@ -47,6 +41,33 @@ function resolveToolCard<Output>(
 		};
 	}
 	return null;
+}
+
+/** Định dạng chi tiết vòng qua Ô 0 và tiền thuê phát sinh từ một bước di chuyển. */
+function formatMoveDetails(
+	move: {
+		startPayout: { totalCollected: number } | null;
+		rentPayment: {
+			owner: string;
+			amount: number;
+			paid: boolean;
+			shortfall: number;
+		} | null;
+	} | null,
+): string[] {
+	if (!move) return [];
+	const details: string[] = [];
+	if (move.startPayout) {
+		details.push(`Qua Ô 0 (+${move.startPayout.totalCollected} tỏi)`);
+	}
+	if (move.rentPayment) {
+		details.push(
+			move.rentPayment.paid
+				? `Trả thuê ${move.rentPayment.amount} tỏi cho ${move.rentPayment.owner}`
+				: `Thiếu ${move.rentPayment.shortfall} tỏi tiền thuê cho ${move.rentPayment.owner}`,
+		);
+	}
+	return details;
 }
 
 /**
@@ -122,17 +143,7 @@ export function toolCardOfPart(
 							tone: "warning",
 						};
 					}
-					const details: string[] = [];
-					if (output.startPayout) {
-						details.push(`Qua Ô 0 (+${output.startPayout.totalCollected} tỏi)`);
-					}
-					if (output.rentPayment) {
-						details.push(
-							output.rentPayment.paid
-								? `Trả thuê ${output.rentPayment.amount} tỏi cho ${output.rentPayment.owner}`
-								: `Thiếu ${output.rentPayment.shortfall} tỏi tiền thuê cho ${output.rentPayment.owner}`,
-						);
-					}
+					const details = formatMoveDetails(output);
 					if (details.length === 0 && output.warnings.length > 0) {
 						details.push(output.warnings[0] ?? "");
 					}
@@ -169,7 +180,7 @@ export function toolCardOfPart(
 					details.push(`Thưởng ${output.reward} tỏi`);
 					return {
 						icon: "🃏",
-						label: `Rút câu hỏi mức ${DIFFICULTY_TEXT[output.difficulty]} (${output.theme})`,
+						label: `Rút câu hỏi mức ${DIFFICULTY_LABELS[output.difficulty]} (${output.theme})`,
 						detail: details.join(" · "),
 						...(output.warnings.length > 0 ? { tone: "warning" as const } : {}),
 					};
@@ -189,20 +200,11 @@ export function toolCardOfPart(
 							tone: "warning",
 						};
 					}
-					const diffLabel = DIFFICULTY_TEXT[output.difficulty];
-					const details: string[] = [`Ô ${output.tile} (${output.tileName})`];
-					if (output.move?.startPayout) {
-						details.push(
-							`Qua Ô 0 (+${output.move.startPayout.totalCollected} tỏi)`,
-						);
-					}
-					if (output.move?.rentPayment) {
-						details.push(
-							output.move.rentPayment.paid
-								? `Trả thuê ${output.move.rentPayment.amount} tỏi`
-								: `Thiếu ${output.move.rentPayment.shortfall} tỏi tiền thuê`,
-						);
-					}
+					const diffLabel = DIFFICULTY_LABELS[output.difficulty];
+					const details: string[] = [
+						`Ô ${output.tile} (${output.tileName})`,
+						...formatMoveDetails(output.move),
+					];
 					if (output.correct) {
 						if (output.purchaseOption?.unowned) {
 							details.push(
@@ -241,7 +243,7 @@ export function toolCardOfPart(
 							tone: "warning",
 						};
 					}
-					const diffLabel = DIFFICULTY_TEXT[output.difficulty];
+					const diffLabel = DIFFICULTY_LABELS[output.difficulty];
 					if (!output.correct) {
 						return {
 							icon: "⚡",
@@ -514,24 +516,12 @@ export function toolCardOfPart(
 							tone: "warning",
 						};
 					}
-					const details: string[] = [];
-					if (output.move) {
-						details.push(
-							`→ Ô ${output.move.toTile} (${output.move.tile.name})`,
-						);
-						if (output.move.startPayout) {
-							details.push(
-								`Qua Ô 0 (+${output.move.startPayout.totalCollected} tỏi)`,
-							);
-						}
-						if (output.move.rentPayment) {
-							details.push(
-								output.move.rentPayment.paid
-									? `Trả thuê ${output.move.rentPayment.amount} tỏi cho ${output.move.rentPayment.owner}`
-									: `Thiếu ${output.move.rentPayment.shortfall} tỏi tiền thuê`,
-							);
-						}
-					}
+					const details: string[] = output.move
+						? [
+								`→ Ô ${output.move.toTile} (${output.move.tile.name})`,
+								...formatMoveDetails(output.move),
+							]
+						: [];
 					return {
 						icon: "🎲",
 						label: `${output.player} tung đôi ${output.dice?.[0] ?? ""} (${diceText}) ra Trường học`,

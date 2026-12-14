@@ -1,4 +1,10 @@
-import { getTile, TOTAL_PROPERTY_TILES } from "#/game/catalog";
+import {
+	ALL_DIFFICULTIES,
+	CHALLENGE_STREAK_TARGET,
+	DIFFICULTY_LABELS,
+	getTile,
+	TOTAL_PROPERTY_TILES,
+} from "#/game/catalog";
 import {
 	computeEffectiveElapsedMs,
 	computeMatchRankings,
@@ -10,23 +16,10 @@ import type {
 	MatchState,
 	MatchStatus,
 	PlayerRanking,
-	QuestionDifficulty,
 } from "#/game/types";
 
 const LOW_TIME_THRESHOLD_MS = 2 * 60_000;
 const HIGH_DEBT_THRESHOLD = 7;
-const CHALLENGE_STREAK_TARGET = 5;
-const ALL_DIFFICULTIES: readonly QuestionDifficulty[] = [
-	"easy",
-	"medium",
-	"hard",
-];
-
-const DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
-	easy: "Dễ",
-	medium: "Vừa",
-	hard: "Khó",
-};
 
 export interface MatchTimerView {
 	/** Chuỗi giờ hiển thị (`MM:SS` hoặc `H:MM:SS`). */

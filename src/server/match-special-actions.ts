@@ -1,6 +1,6 @@
 import type { Db } from "#/db";
 import {
-	BOARD_SIZE,
+	ALL_DIFFICULTIES,
 	CHALLENGE_DECK,
 	CHALLENGE_PENALTY,
 	CHALLENGE_STREAK_BONUS,
@@ -24,15 +24,16 @@ import type {
 	QuestionDifficulty,
 	SupportCardEffect,
 } from "#/game/types";
-import { loadActiveMatch, loadActivePlayer, saveMatch } from "./match-engine";
 import {
-	ALL_DIFFICULTIES,
 	type AppliedMoveResult,
 	applyBankruptcyIfNeeded,
 	applyPlayerMove,
 	detectEndGameSignals,
 	findPlayer,
+	markPlayerBankrupt,
+	validateTileIndex,
 } from "./match-rules-shared";
+import { loadActiveMatch, loadActivePlayer, saveMatch } from "./match-store";
 
 export type ChallengeAction = "draw" | "completed" | "failed" | "refused";
 
@@ -97,10 +98,7 @@ export async function resolveChallenge(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError:
-				"Ván chơi đã kết thúc nên không thể xử lý Ô Thử thách nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể xử lý Ô Thử thách nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;
@@ -384,10 +382,7 @@ export async function manageSupportCard(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError:
-				"Ván chơi đã kết thúc nên không thể dùng hoặc nhận thẻ Hỗ trợ nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể dùng hoặc nhận thẻ Hỗ trợ nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;
@@ -671,10 +666,7 @@ export async function resolveSchoolEscape(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError:
-				"Ván chơi đã kết thúc nên không thể xử lý ra Trường học nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể xử lý ra Trường học nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;
@@ -934,9 +926,11 @@ function applyPlayerAdjustment(
 	}
 
 	if (adj.tile !== undefined) {
-		if (!Number.isInteger(adj.tile) || adj.tile < 0 || adj.tile >= BOARD_SIZE) {
-			return `Chỉ số ô không hợp lệ (${adj.tile}) cho ${player.name}. Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`;
-		}
+		const tileError = validateTileIndex(
+			adj.tile,
+			`Chỉ số ô cho ${player.name}`,
+		);
+		if (tileError) return tileError;
 		player.tile = adj.tile;
 		changes.push(`${player.name} → Ô ${adj.tile}`);
 	}
@@ -1071,17 +1065,7 @@ function applyPlayerAdjustment(
 	}
 
 	if (adj.bankrupt === true) {
-		player.bankrupt = true;
-		player.inSchool = false;
-		player.stuckCard = null;
-		const returned: number[] = [];
-		for (const [tileKey, owner] of Object.entries(draft.properties)) {
-			if (owner === player.name) {
-				delete draft.properties[tileKey];
-				const tileNum = Number(tileKey);
-				if (Number.isInteger(tileNum)) returned.push(tileNum);
-			}
-		}
+		const returned = markPlayerBankrupt(draft, player);
 		changes.push(
 			returned.length > 0
 				? `${player.name}: phá sản (thu hồi ${returned.length} nhà)`
@@ -1115,9 +1099,8 @@ function applyPropertyAdjustment(
 	changes: string[],
 	warnings: string[],
 ): string | null {
-	if (!Number.isInteger(adj.tile) || adj.tile < 0 || adj.tile >= BOARD_SIZE) {
-		return `Chỉ số ô không hợp lệ (${adj.tile}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`;
-	}
+	const tileError = validateTileIndex(adj.tile);
+	if (tileError) return tileError;
 	const tile = getTile(adj.tile);
 	if (!tile || tile.kind !== "property") {
 		return `Ô ${adj.tile}${tile ? ` (${tile.name})` : ""} không phải ô Đất câu hỏi nên không thể gán chủ sở hữu.`;
@@ -1182,9 +1165,11 @@ function applyQAAdjustment(
 	}
 
 	if (adj.tile !== undefined) {
-		if (!Number.isInteger(adj.tile) || adj.tile < 0 || adj.tile >= BOARD_SIZE) {
-			return `Chỉ số ô không hợp lệ (${adj.tile}) trong bản ghi ${target.id}.`;
-		}
+		const tileError = validateTileIndex(
+			adj.tile,
+			`Chỉ số ô trong bản ghi ${target.id}`,
+		);
+		if (tileError) return tileError;
 		target.tile = adj.tile;
 	}
 
