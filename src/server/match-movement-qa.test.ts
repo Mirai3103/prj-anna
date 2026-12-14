@@ -1,20 +1,14 @@
-import type { UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
-import { loadMatch, saveMatch } from "./match-engine";
+import { loadMatch, saveMatch } from "./match-store";
 import {
+	controllableClock,
+	findToolOutput,
 	readAll,
 	setupBackend,
 	textStream,
 	toolCallStream,
 } from "./test-helpers";
-
-function findToolOutput(chunks: readonly UIMessageChunk[], toolCallId: string) {
-	return chunks.find(
-		(chunk) =>
-			chunk.type === "tool-output-available" && chunk.toolCallId === toolCallId,
-	);
-}
 
 describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua seam Backend", () => {
 	it("record_move_and_tile di chuyển theo số bước và theo ô đích, đi qua hoặc dừng Ô 0 thu 1 tỏi từ mỗi Người chơi khác", async () => {
@@ -758,7 +752,6 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					stream: toolCallStream("c-wrong-steal", "resolve_steal", {
 						stealer: "Hùng",
 						correct: false,
-						stealerAnswer: "Côn Đảo",
 					}),
 				},
 				{
@@ -766,7 +759,6 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					stream: toolCallStream("c-win-steal", "resolve_steal", {
 						stealer: "Vy",
 						correct: true,
-						stealerAnswer: "Lý Sơn",
 					}),
 				},
 				{
@@ -991,5 +983,128 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			{ name: "Vy", tile: 0, cash: 2, debt: 9, bankrupt: false },
 			{ name: "Hùng", bankrupt: true },
 		]);
+	});
+
+	it("resolve_steal trả về endGameSignals (kể cả time_expired khi đồng hồ đã hết giờ)", async () => {
+		const clock = controllableClock();
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{
+					stream: toolCallStream("c-start", "start_match", {
+						players: ["Minh", "Vy"],
+						durationMinutes: 15,
+					}),
+				},
+				{
+					stream: toolCallStream("c-miss", "record_question_result", {
+						player: "Minh",
+						tile: 1,
+						difficulty: "easy",
+						question: "Câu hỏi thử hết giờ?",
+						playerAnswer: "Sai",
+						correct: false,
+					}),
+				},
+				{ stream: textStream("Mở quyền cướp câu hỏi!") },
+				{
+					stream: toolCallStream("c-steal-expired", "resolve_steal", {
+						stealer: "Vy",
+						correct: true,
+					}),
+				},
+				{ stream: textStream("Vy cướp câu thành công nhưng đã hết giờ!") },
+			],
+		});
+		const { backend } = setupBackend(model, { now: clock.now });
+		const { id } = await backend.createConversation();
+
+		await readAll(
+			await backend.sendMessage(id, { id: "u1", text: "Bắt đầu và Minh sai" }),
+		);
+
+		// Tua đồng hồ vượt quá 15 phút trước khi Vy cướp câu
+		clock.advance(16 * 60_000);
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, { id: "u2", text: "Vy cướp câu" }),
+		);
+
+		expect(findToolOutput(chunks, "c-steal-expired")).toMatchObject({
+			output: {
+				ok: true,
+				stealer: "Vy",
+				correct: true,
+				reward: 1,
+				endGameSignals: [{ reason: "time_expired" }],
+			},
+		});
+	});
+
+	it("draw_question từ chối Người chơi đã phá sản và từ chối sau khi Ván chơi đã kết thúc", async () => {
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{
+					stream: toolCallStream("c-start", "start_match", {
+						players: ["Minh", "Vy", "Hùng"],
+					}),
+				},
+				{
+					stream: toolCallStream("c-bankrupt", "manage_debt", {
+						player: "Hùng",
+						action: "borrow",
+						amount: 10,
+					}),
+				},
+				{
+					stream: toolCallStream("c-draw-bankrupt", "draw_question", {
+						player: "Hùng",
+						tile: 1,
+						difficulty: "easy",
+					}),
+				},
+				{
+					stream: toolCallStream("c-end", "end_match", {
+						reason: "operator_request",
+					}),
+				},
+				{
+					stream: toolCallStream("c-draw-finished-player", "draw_question", {
+						player: "Minh",
+						tile: 1,
+						difficulty: "easy",
+					}),
+				},
+				{
+					stream: toolCallStream("c-draw-finished-anon", "draw_question", {
+						tile: 1,
+						difficulty: "easy",
+					}),
+				},
+				{
+					stream: textStream(
+						"Không thể rút câu hỏi cho người đã phá sản hoặc khi Ván chơi đã kết thúc.",
+					),
+				},
+			],
+		});
+		const { backend } = setupBackend(model, { random: () => 0 });
+		const { id } = await backend.createConversation();
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, {
+				id: "u1",
+				text: "Kiểm tra chặn rút câu hỏi khi phá sản và sau khi kết thúc",
+			}),
+		);
+
+		expect(findToolOutput(chunks, "c-draw-bankrupt")).toMatchObject({
+			output: { ok: false },
+		});
+		expect(findToolOutput(chunks, "c-draw-finished-player")).toMatchObject({
+			output: { ok: false },
+		});
+		expect(findToolOutput(chunks, "c-draw-finished-anon")).toMatchObject({
+			output: { ok: false },
+		});
 	});
 });

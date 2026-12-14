@@ -1,22 +1,15 @@
-import type { UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { BOARD_TILES, PROPERTY_ECONOMICS } from "#/game/catalog";
 import type { PropertyTile } from "#/game/types";
-import { loadMatch, saveMatch } from "./match-engine";
+import { loadMatch, saveMatch } from "./match-store";
 import {
+	findToolOutput,
 	readAll,
 	setupBackend,
 	textStream,
 	toolCallStream,
 } from "./test-helpers";
-
-function findToolOutput(chunks: readonly UIMessageChunk[], toolCallId: string) {
-	return chunks.find(
-		(chunk) =>
-			chunk.type === "tool-output-available" && chunk.toolCallId === toolCallId,
-	);
-}
 
 const ALL_PROPERTY_TILES = BOARD_TILES.filter(
 	(tile): tile is PropertyTile => tile.kind === "property",

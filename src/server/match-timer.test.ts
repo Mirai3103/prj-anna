@@ -4,28 +4,14 @@ import {
 	computeEffectiveElapsedMs,
 	computeRemainingMs,
 } from "#/game/match-helpers";
-import { loadMatch, saveMatch } from "./match-engine";
+import { loadMatch, saveMatch } from "./match-store";
 import {
+	controllableClock,
 	readAll,
 	setupBackend,
 	textStream,
 	toolCallStream,
 } from "./test-helpers";
-
-/** Tạo một đồng hồ điều khiển được theo mốc thời gian cụ thể để test độ bền đồng hồ Ván chơi. */
-function controllableClock(initialMs = Date.UTC(2026, 5, 1, 9, 0, 0)) {
-	let currentMs = initialMs;
-	return {
-		now: () => new Date(currentMs),
-		advance(deltaMs: number) {
-			currentMs += deltaMs;
-		},
-		set(ms: number) {
-			currentMs = ms;
-		},
-		current: () => currentMs,
-	};
-}
 
 /** Mở một Cuộc trò chuyện và khởi tạo Ván chơi qua tool `start_match` của Quản trò. */
 async function startMatchViaChat(

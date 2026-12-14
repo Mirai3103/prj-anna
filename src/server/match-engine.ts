@@ -1,10 +1,9 @@
-import { eq } from "drizzle-orm";
 import type { Db } from "#/db";
-import { matches } from "#/db/schema";
 import {
-	BOARD_SIZE,
+	ALL_DIFFICULTIES,
 	DEFAULT_DURATION_MINUTES,
 	DEFAULT_STARTING_CASH,
+	DIFFICULTY_LABELS,
 	drawCatalogQuestion,
 	findCatalogQuestion,
 	getTile,
@@ -37,24 +36,22 @@ import type {
 	QuestionEntry,
 } from "#/game/types";
 import {
-	ALL_DIFFICULTIES,
 	type AppliedMoveResult,
 	applyBankruptcyIfNeeded,
 	applyPlayerMove,
-	DIFFICULTY_LABELS,
 	detectEndGameSignals,
 	findPlayer,
 	type RentPaymentSummary,
 	type StartPayoutSummary,
 	type TileInfo,
+	validateTileIndex,
 } from "./match-rules-shared";
-
-export {
-	applyBankruptcyIfNeeded,
-	applyPlayerMove,
-	detectEndGameSignals,
-	findPlayer,
-} from "./match-rules-shared";
+import {
+	loadActiveMatch,
+	loadActivePlayer,
+	loadMatch,
+	saveMatch,
+} from "./match-store";
 
 export interface StartMatchInput {
 	players: string[];
@@ -89,112 +86,6 @@ export type GetGameStateResult =
 			match: null;
 			message: string;
 	  };
-
-/** Đọc trạng thái Ván chơi gắn với một Cuộc trò chuyện, hoặc `null` nếu chưa bắt đầu ván. */
-export async function loadMatch(
-	db: Db,
-	conversationId: string,
-): Promise<MatchState | null> {
-	const row = await db.query.matches.findFirst({
-		where: eq(matches.conversationId, conversationId),
-	});
-	return row?.state ?? null;
-}
-
-/** Ghi trạng thái Ván chơi vào SQLite (tạo mới nếu chưa có, cập nhật nếu đã tồn tại). */
-export async function saveMatch(
-	db: Db,
-	conversationId: string,
-	state: MatchState,
-	updatedAt: Date,
-): Promise<void> {
-	await db
-		.insert(matches)
-		.values({
-			conversationId,
-			state,
-			createdAt: updatedAt,
-			updatedAt,
-		})
-		.onConflictDoUpdate({
-			target: matches.conversationId,
-			set: {
-				state,
-				updatedAt,
-			},
-		});
-}
-
-export type MatchLoadFailure = {
-	ok: false;
-	error: string;
-	snapshot?: CompactMatchSnapshot;
-};
-
-/** Nạp Ván chơi đang hoạt động; từ chối sạch nếu chưa có Ván chơi hoặc Ván chơi đã kết thúc. */
-export async function loadActiveMatch(
-	db: Db,
-	conversationId: string,
-	nowMs: number,
-	finishedError: string,
-): Promise<{ ok: true; match: MatchState } | MatchLoadFailure> {
-	const match = await loadMatch(db, conversationId);
-	if (!match) {
-		return {
-			ok: false,
-			error:
-				"Cuộc trò chuyện này chưa có Ván chơi nào. Hãy khởi tạo Ván chơi trước.",
-		};
-	}
-	if (match.status === "finished") {
-		return {
-			ok: false,
-			error: finishedError,
-			snapshot: buildCompactSnapshot(match, nowMs),
-		};
-	}
-	return { ok: true, match };
-}
-
-/** Nạp Ván chơi đang hoạt động cùng một Người chơi còn thi đấu (chưa phá sản). */
-export async function loadActivePlayer(
-	db: Db,
-	conversationId: string,
-	rawPlayerName: string,
-	nowMs: number,
-	options: { finishedError: string; bankruptError?: (name: string) => string },
-): Promise<
-	{ ok: true; match: MatchState; player: PlayerState } | MatchLoadFailure
-> {
-	const loaded = await loadActiveMatch(
-		db,
-		conversationId,
-		nowMs,
-		options.finishedError,
-	);
-	if (!loaded.ok) return loaded;
-
-	const player = findPlayer(loaded.match, rawPlayerName);
-	if (!player) {
-		return {
-			ok: false,
-			error: `Không tìm thấy Người chơi "${rawPlayerName}" trong Ván chơi.`,
-			snapshot: buildCompactSnapshot(loaded.match, nowMs),
-		};
-	}
-
-	if (player.bankrupt) {
-		return {
-			ok: false,
-			error: options.bankruptError
-				? options.bankruptError(player.name)
-				: `Người chơi ${player.name} đã phá sản và rời khỏi Ván chơi.`,
-			snapshot: buildCompactSnapshot(loaded.match, nowMs),
-		};
-	}
-
-	return { ok: true, match: loaded.match, player };
-}
 
 /**
  * Khởi tạo một Ván chơi mới gắn với `conversationId`.
@@ -370,10 +261,7 @@ export async function recordMoveAndTile(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError:
-				"Ván chơi đã kết thúc nên không thể ghi nhận di chuyển nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể ghi nhận di chuyển nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;
@@ -434,6 +322,7 @@ export type DrawQuestionResult =
 			error: string;
 			failedDifficulties?: QuestionDifficulty[];
 			remainingDifficulties?: QuestionDifficulty[];
+			snapshot?: CompactMatchSnapshot;
 	  };
 
 /**
@@ -445,35 +334,39 @@ export async function drawQuestion(
 	conversationId: string,
 	input: DrawQuestionInput,
 	random: () => number,
+	now: Date,
 ): Promise<DrawQuestionResult> {
-	const match = await loadMatch(db, conversationId);
+	const nowMs = now.getTime();
+	const finishedError = "Ván chơi đã kết thúc nên không thể rút câu hỏi nữa.";
 	const warnings: string[] = [];
 
+	let match: MatchState;
 	let resolvedPlayerName: string | null = null;
 	let playerTile: number | null = null;
-	let stuckCard: {
-		tile: number;
-		failedDifficulties: QuestionDifficulty[];
-	} | null = null;
+	let stuckCard: PlayerState["stuckCard"] = null;
 
 	if (input.player !== undefined) {
-		if (!match) {
-			return {
-				ok: false,
-				error:
-					"Cuộc trò chuyện này chưa có Ván chơi nào để tra cứu thông tin Người chơi.",
-			};
-		}
-		const found = findPlayer(match, input.player);
-		if (!found) {
-			return {
-				ok: false,
-				error: `Không tìm thấy Người chơi "${input.player}" trong Ván chơi.`,
-			};
-		}
-		resolvedPlayerName = found.name;
-		playerTile = found.tile;
-		stuckCard = found.stuckCard;
+		const loaded = await loadActivePlayer(
+			db,
+			conversationId,
+			input.player,
+			nowMs,
+			finishedError,
+		);
+		if (!loaded.ok) return loaded;
+		match = loaded.match;
+		resolvedPlayerName = loaded.player.name;
+		playerTile = loaded.player.tile;
+		stuckCard = loaded.player.stuckCard;
+	} else {
+		const loaded = await loadActiveMatch(
+			db,
+			conversationId,
+			nowMs,
+			finishedError,
+		);
+		if (!loaded.ok) return loaded;
+		match = loaded.match;
 	}
 
 	const tileIndex = input.tile !== undefined ? input.tile : playerTile;
@@ -481,15 +374,9 @@ export async function drawQuestion(
 	let tileName: string | null = null;
 
 	if (tileIndex !== null) {
-		if (
-			!Number.isInteger(tileIndex) ||
-			tileIndex < 0 ||
-			tileIndex >= BOARD_SIZE
-		) {
-			return {
-				ok: false,
-				error: `Chỉ số ô không hợp lệ (${tileIndex}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
-			};
+		const tileError = validateTileIndex(tileIndex);
+		if (tileError) {
+			return { ok: false, error: tileError };
 		}
 		const tile = getTile(tileIndex);
 		if (tile) {
@@ -535,9 +422,7 @@ export async function drawQuestion(
 		};
 	}
 
-	const excludeQuestions = match
-		? match.qaHistory.map((entry) => entry.question)
-		: [];
+	const excludeQuestions = match.qaHistory.map((entry) => entry.question);
 	const drawn = drawCatalogQuestion({
 		difficulty,
 		theme: tileTheme,
@@ -624,6 +509,20 @@ export type RecordQuestionResultOutput =
 			snapshot?: CompactMatchSnapshot;
 	  };
 
+function nextQaEntryId(history: readonly QAEntry[]): string {
+	let maxId = 0;
+	for (const entry of history) {
+		const matched = /^qa-(\d+)$/.exec(entry.id);
+		if (matched?.[1]) {
+			const num = Number(matched[1]);
+			if (Number.isSafeInteger(num) && num > maxId) {
+				maxId = num;
+			}
+		}
+	}
+	return `qa-${maxId + 1}`;
+}
+
 /**
  * Ghi nhận kết quả một lượt hỏi–đáp (hỗ trợ gộp luôn bước di chuyển đến ô trong cùng lời gọi).
  * Đối chiếu bộ câu hỏi mẫu nếu khớp hoặc chấp nhận câu hỏi thẻ giấy tự do, lưu lịch sử hỏi–đáp,
@@ -641,9 +540,7 @@ export async function recordQuestionResult(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError: "Ván chơi đã kết thúc nên không thể ghi nhận hỏi–đáp nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể ghi nhận hỏi–đáp nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;
@@ -695,14 +592,11 @@ export async function recordQuestionResult(
 		move = applied.move;
 		warnings.push(...applied.move.warnings);
 	} else if (input.tile !== undefined) {
-		if (
-			!Number.isInteger(input.tile) ||
-			input.tile < 0 ||
-			input.tile >= BOARD_SIZE
-		) {
+		const tileError = validateTileIndex(input.tile);
+		if (tileError) {
 			return {
 				ok: false,
-				error: `Chỉ số ô không hợp lệ (${input.tile}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
+				error: tileError,
 				snapshot: buildCompactSnapshot(match, nowMs),
 			};
 		}
@@ -818,7 +712,7 @@ export async function recordQuestionResult(
 	}
 
 	const qaEntry: QAEntry = {
-		id: `qa-${match.qaHistory.length + 1}`,
+		id: nextQaEntryId(match.qaHistory),
 		timestamp: nowMs,
 		player: player.name,
 		tile: qaTile,
@@ -858,7 +752,6 @@ export async function recordQuestionResult(
 export interface ResolveStealInput {
 	stealer: string;
 	correct?: boolean;
-	stealerAnswer?: string;
 }
 
 export type ResolveStealResult =
@@ -872,6 +765,7 @@ export type ResolveStealResult =
 			reward: number;
 			escapedSchool: boolean;
 			warnings: string[];
+			endGameSignals: EndGameSignal[];
 			snapshot: CompactMatchSnapshot;
 	  }
 	| {
@@ -979,6 +873,7 @@ export async function resolveSteal(
 		reward,
 		escapedSchool,
 		warnings: [],
+		endGameSignals: detectEndGameSignals(match, nowMs),
 		snapshot: buildCompactSnapshot(match, nowMs),
 	};
 }
@@ -1033,9 +928,7 @@ export async function tradeProperty(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError: "Ván chơi đã kết thúc nên không thể mua bán nhà nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể mua bán nhà nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;
@@ -1068,14 +961,11 @@ export async function tradeProperty(
 		};
 	}
 
-	if (
-		!Number.isInteger(tileIndex) ||
-		tileIndex < 0 ||
-		tileIndex >= BOARD_SIZE
-	) {
+	const tileError = validateTileIndex(tileIndex);
+	if (tileError) {
 		return {
 			ok: false,
-			error: `Chỉ số ô không hợp lệ (${tileIndex}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
+			error: tileError,
 			snapshot: buildCompactSnapshot(match, nowMs),
 		};
 	}
@@ -1257,9 +1147,7 @@ export async function manageDebt(
 		conversationId,
 		input.player,
 		nowMs,
-		{
-			finishedError: "Ván chơi đã kết thúc nên không thể vay hoặc trả nợ nữa.",
-		},
+		"Ván chơi đã kết thúc nên không thể vay hoặc trả nợ nữa.",
 	);
 	if (!loaded.ok) return loaded;
 	const { match, player } = loaded;

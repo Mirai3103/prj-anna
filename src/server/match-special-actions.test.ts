@@ -1,21 +1,14 @@
-import type { UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { CHALLENGE_DECK, SUPPORT_DECK } from "#/game/catalog";
 import {
+	findToolOutput,
 	readAll,
 	sequence,
 	setupBackend,
 	textStream,
 	toolCallStream,
 } from "./test-helpers";
-
-function findToolOutput(chunks: readonly UIMessageChunk[], toolCallId: string) {
-	return chunks.find(
-		(chunk) =>
-			chunk.type === "tool-output-available" && chunk.toolCallId === toolCallId,
-	);
-}
 
 describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay trạng thái qua seam Backend", () => {
 	it("resolve_challenge rút thẻ mẫu, tăng chuỗi khi hoàn thành, thưởng +3 tỏi và đặt lại chuỗi về 0 ở mốc 5", async () => {
@@ -925,5 +918,82 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 		const finalConv = await backend.getConversation(id);
 		expect(finalConv?.match?.status).toBe("finished");
 		expect(finalConv?.match?.players[1]?.cash).toBe(10);
+	});
+
+	it("sinh mã bản ghi hỏi–đáp tăng đơn điệu (qa-3) và không trùng qa-2 sau khi xóa qa-1 bằng adjust_game_state", async () => {
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{
+					stream: toolCallStream("c-start", "start_match", {
+						players: ["Minh", "Vy"],
+					}),
+				},
+				{
+					stream: toolCallStream("c-qa-1", "record_question_result", {
+						player: "Minh",
+						tile: 1,
+						difficulty: "easy",
+						question: "Câu hỏi 1?",
+						playerAnswer: "Đáp án 1",
+						correct: true,
+					}),
+				},
+				{
+					stream: toolCallStream("c-qa-2", "record_question_result", {
+						player: "Vy",
+						tile: 2,
+						difficulty: "medium",
+						question: "Câu hỏi 2?",
+						playerAnswer: "Đáp án 2",
+						correct: true,
+					}),
+				},
+				{
+					stream: toolCallStream("c-del-1", "adjust_game_state", {
+						reason: "Xóa bản ghi qa-1 ghi nhầm",
+						qaAdjustments: [{ id: "qa-1", remove: true }],
+					}),
+				},
+				{
+					stream: toolCallStream("c-qa-3", "record_question_result", {
+						player: "Minh",
+						tile: 3,
+						difficulty: "hard",
+						question: "Câu hỏi 3?",
+						playerAnswer: "Đáp án 3",
+						correct: true,
+					}),
+				},
+				{ stream: textStream("Đã ghi nhận câu hỏi thứ ba với mã riêng biệt.") },
+			],
+		});
+		const { backend } = setupBackend(model);
+		const { id } = await backend.createConversation();
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, {
+				id: "u1",
+				text: "Ghi 2 câu, xóa câu 1 rồi ghi câu 3",
+			}),
+		);
+
+		expect(findToolOutput(chunks, "c-qa-1")).toMatchObject({
+			output: { ok: true, qaEntry: { id: "qa-1" } },
+		});
+		expect(findToolOutput(chunks, "c-qa-2")).toMatchObject({
+			output: { ok: true, qaEntry: { id: "qa-2" } },
+		});
+		expect(findToolOutput(chunks, "c-del-1")).toMatchObject({
+			output: { ok: true },
+		});
+		expect(findToolOutput(chunks, "c-qa-3")).toMatchObject({
+			output: { ok: true, qaEntry: { id: "qa-3" } },
+		});
+
+		const conv = await backend.getConversation(id);
+		expect(conv?.match?.qaHistory.map((entry) => entry.id)).toEqual([
+			"qa-2",
+			"qa-3",
+		]);
 	});
 });

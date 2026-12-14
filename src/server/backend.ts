@@ -12,7 +12,7 @@ import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
 import type { MatchState } from "#/game/types";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
-import { loadMatch } from "./match-engine";
+import { loadMatch } from "./match-store";
 import { pauseMatchTimer, resumeMatchTimer } from "./match-timer";
 import { speakableText } from "./speech/speakable-text";
 import type { SpeechServices } from "./speech/speech-services";

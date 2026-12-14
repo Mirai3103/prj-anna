@@ -4,7 +4,7 @@ import {
 	computeRemainingMs,
 } from "#/game/match-helpers";
 import type { MatchState } from "#/game/types";
-import { loadMatch, saveMatch } from "./match-engine";
+import { loadMatch, saveMatch } from "./match-store";
 
 /**
  * Tạm dừng đồng hồ đếm ngược của Ván chơi gắn với `conversationId`.

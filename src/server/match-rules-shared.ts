@@ -12,20 +12,7 @@ import type {
 	EndGameSignal,
 	MatchState,
 	PlayerState,
-	QuestionDifficulty,
 } from "#/game/types";
-
-export const ALL_DIFFICULTIES: readonly QuestionDifficulty[] = [
-	"easy",
-	"medium",
-	"hard",
-];
-
-export const DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
-	easy: "Dễ",
-	medium: "Vừa",
-	hard: "Khó",
-};
 
 export interface StartPayoutItem {
 	payer: string;
@@ -92,18 +79,22 @@ export function findPlayer(
 	return byNormalized.length === 1 ? (byNormalized[0] ?? null) : null;
 }
 
-/**
- * Kiểm tra ngưỡng phá sản (tổng nợ vượt quá 9 tỏi) cho một Người chơi.
- * Nếu phá sản: đánh dấu loại khỏi ván, xóa trạng thái Trường học / thẻ kẹt, và thu hồi toàn bộ nhà về Ngân hàng.
- */
-export function applyBankruptcyIfNeeded(
+/** Kiểm tra chỉ số ô bàn cờ hợp lệ (số nguyên từ 0 đến 39); trả `null` nếu hợp lệ hoặc thông báo lỗi tiếng Việt. */
+export function validateTileIndex(
+	tile: number,
+	label = "Chỉ số ô",
+): string | null {
+	if (!Number.isInteger(tile) || tile < 0 || tile >= BOARD_SIZE) {
+		return `${label} không hợp lệ (${tile}). Bàn cờ có ${BOARD_SIZE} ô từ 0 đến ${BOARD_SIZE - 1}.`;
+	}
+	return null;
+}
+
+/** Đánh dấu một Người chơi phá sản, xóa trạng thái Trường học / thẻ kẹt và thu hồi toàn bộ nhà về Ngân hàng. */
+export function markPlayerBankrupt(
 	match: MatchState,
 	player: PlayerState,
-): { bankrupted: boolean; returnedTiles: number[] } {
-	if (player.bankrupt || player.debt <= MAX_DEBT_BEFORE_BANKRUPTCY) {
-		return { bankrupted: false, returnedTiles: [] };
-	}
-
+): number[] {
 	player.bankrupt = true;
 	player.inSchool = false;
 	player.stuckCard = null;
@@ -119,8 +110,25 @@ export function applyBankruptcyIfNeeded(
 		}
 	}
 	returnedTiles.sort((a, b) => a - b);
+	return returnedTiles;
+}
 
-	return { bankrupted: true, returnedTiles };
+/**
+ * Kiểm tra ngưỡng phá sản (tổng nợ vượt quá 9 tỏi) cho một Người chơi.
+ * Nếu phá sản: đánh dấu loại khỏi ván, xóa trạng thái Trường học / thẻ kẹt, và thu hồi toàn bộ nhà về Ngân hàng.
+ */
+export function applyBankruptcyIfNeeded(
+	match: MatchState,
+	player: PlayerState,
+): { bankrupted: boolean; returnedTiles: number[] } {
+	if (player.bankrupt || player.debt <= MAX_DEBT_BEFORE_BANKRUPTCY) {
+		return { bankrupted: false, returnedTiles: [] };
+	}
+
+	return {
+		bankrupted: true,
+		returnedTiles: markPlayerBankrupt(match, player),
+	};
 }
 
 /** Kiểm tra các tín hiệu kết thúc Ván chơi hiện hành (còn tối đa 1 người sống sót, xây đủ 27 nhà hoặc hết giờ). */
@@ -189,11 +197,9 @@ export function resolveMoveDestination(
 
 	if (hasTarget) {
 		const target = input.targetTile as number;
-		if (!Number.isInteger(target) || target < 0 || target >= BOARD_SIZE) {
-			return {
-				ok: false,
-				error: `Chỉ số ô đích không hợp lệ (${target}). Bàn cờ có 40 ô từ 0 đến ${BOARD_SIZE - 1}.`,
-			};
+		const tileError = validateTileIndex(target, "Chỉ số ô đích");
+		if (tileError) {
+			return { ok: false, error: tileError };
 		}
 		const defaultPassedStart =
 			target !== fromTile && (target === START_TILE || target < fromTile);
