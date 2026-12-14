@@ -99,9 +99,9 @@ function SpeechBubble({ text }: { text: string }) {
 	return (
 		<div
 			aria-hidden="true"
-			className="pointer-events-none absolute inset-x-3 bottom-22 flex justify-center md:inset-x-4 md:bottom-6"
+			className="pointer-events-none absolute inset-x-3 bottom-22 flex justify-center md:right-[25.5rem] md:bottom-6 md:left-4 lg:left-[19.5rem]"
 		>
-			<div className="surface-overlay max-w-md animate-fade-in rounded-2xl px-4 py-2.5 text-center shadow-sm">
+			<div className="surface-overlay min-w-0 max-w-[min(28rem,100%)] animate-fade-in rounded-2xl px-4 py-2.5 text-center shadow-sm">
 				<p className="line-clamp-4 text-sm leading-relaxed font-medium break-words text-primary-950 sm:text-base">
 					{text}
 				</p>
