@@ -52,7 +52,7 @@ function StageLayout() {
 	const conversations = Route.useLoaderData();
 	const router = useRouter();
 	// Lives here, not in the chat, so Lan keeps talking while the player switches Conversations.
-	const { voice, controls } = useAnnaVoiceController();
+	const { voice, speakingText, controls } = useAnnaVoiceController();
 	const [menuView, setMenuView] = useState<MobileMenuView | null>(null);
 
 	const { conversationId } = useParams({ strict: false });
@@ -85,7 +85,12 @@ function StageLayout() {
 		<AnnaVoiceContext value={controls}>
 			<MobileMenuContext value={{ view: menuView, setView: setMenuView }}>
 				<main className="relative h-dvh w-full overflow-hidden">
-					<Stage character={anna} voice={voice} className="absolute inset-0" />
+					<Stage
+						character={anna}
+						voice={voice}
+						speakingText={speakingText}
+						className="absolute inset-0"
+					/>
 					{/* Lets clicks through to the Stage around the left floating panels. */}
 					<div className="pointer-events-none absolute inset-y-3 left-3 z-20 hidden flex-col items-start gap-2 *:pointer-events-auto md:flex">
 						{activeConversation && activeMatch && (

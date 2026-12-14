@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useRef, useState } from "react";
+import { speakableText } from "#/lib/speakable-text";
 import { speechProviderHeader } from "#/lib/speech-preferences";
 import type { VoiceLevelSource } from "./lip-sync";
 import { createSpeechQueue, type SpeechQueue } from "./speech-queue";
@@ -36,9 +37,11 @@ const MUTED_STORAGE_KEY = "anna:muted";
  */
 export function useAnnaVoiceController(): {
 	voice: VoiceLevelSource | null;
+	speakingText: string | null;
 	controls: AnnaVoice;
 } {
 	const [voice, setVoice] = useState<VoiceLevelSource | null>(null);
+	const [speakingText, setSpeakingText] = useState<string | null>(null);
 	const [muted, setMutedState] = useState(false);
 	const mutedRef = useRef(false);
 	/** The reply being read aloud, from its first sentence to the end of its playback. */
@@ -58,6 +61,7 @@ export function useAnnaVoiceController(): {
 		currentRef.current?.cancel();
 		currentRef.current = null;
 		setVoice(null);
+		setSpeakingText(null);
 	}
 
 	function startReply(): SpokenReply {
@@ -67,7 +71,7 @@ export function useAnnaVoiceController(): {
 
 		const queue: SpeechQueue = createSpeechQueue<AudioBuffer>({
 			synthesize: fetchVoice,
-			async play(audio, signal) {
+			async play(audio, signal, text) {
 				const playback = await playVoice(audio);
 				if (signal.aborted) {
 					playback.stop();
@@ -76,11 +80,16 @@ export function useAnnaVoiceController(): {
 				const stop = () => playback.stop();
 				signal.addEventListener("abort", stop);
 				setVoice(playback.level);
+				const caption = speakableText(text);
+				setSpeakingText(caption !== "" ? caption : null);
 				try {
 					await playback.finished;
 				} finally {
 					signal.removeEventListener("abort", stop);
-					if (currentRef.current === queue) setVoice(null);
+					if (currentRef.current === queue) {
+						setVoice(null);
+						setSpeakingText(null);
+					}
 				}
 			},
 		});
@@ -103,6 +112,7 @@ export function useAnnaVoiceController(): {
 
 	return {
 		voice,
+		speakingText,
 		controls: { muted, setMuted, startReply },
 	};
 }
