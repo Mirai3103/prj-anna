@@ -18,9 +18,6 @@ COPY . .
 # Force the Node preset: nitro auto-detects Bun and emits a Bun-only server otherwise
 ENV NITRO_PRESET=node-server
 RUN bun run build
-# openai's `ws` is an optional peerDependency, so Nitro's tracer skips it and leaves a bare
-# `import * as WS from "ws"` in _libs/openai.mjs -> crash at boot unless we ship it ourselves
-RUN cp -rL node_modules/ws .output/server/node_modules/ws
 
 # Runtime is Node: Bun cannot dlopen better-sqlite3's native binding
 FROM node:26-slim AS runtime
@@ -36,4 +33,6 @@ COPY --from=build /app/.output ./.output
 COPY --from=build /app/drizzle ./drizzle
 
 EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+  CMD node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
 CMD ["node", ".output/server/index.mjs"]

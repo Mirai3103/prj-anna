@@ -14,7 +14,8 @@ const config = defineConfig({
 	},
 	plugins: [
 		devtools(),
-		nitro(),
+		// openai imports "ws" (an optional peerDependency), which Nitro's tracer skips by default
+		nitro({ traceDeps: ["ws"] }),
 		tailwindcss(),
 		tanstackStart(),
 		viteReact(),
