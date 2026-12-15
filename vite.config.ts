@@ -14,7 +14,8 @@ const config = defineConfig({
 	},
 	plugins: [
 		devtools(),
-		// openai imports "ws" (an optional peerDependency), which Nitro's tracer skips by default
+		// openai imports "ws" (an optional peerDependency) that Nitro's tracer skips; trace it explicitly.
+		// Build must run under Node: Bun reports "ws" as a builtin module and would rewrite it to "node:ws".
 		nitro({ traceDeps: ["ws"] }),
 		tailwindcss(),
 		tanstackStart(),

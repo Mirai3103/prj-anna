@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM oven/bun:1.4.5-slim AS build
+FROM node:26-slim AS build
+# Bun only drives dependency install; Vite/Nitro runs under Node (see vite.config.ts traceDeps note)
+COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 
 # Toolchain for better-sqlite3: bun's installer falls back to node-gyp (no prebuilds for bun)
@@ -17,7 +19,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 # Force the Node preset: nitro auto-detects Bun and emits a Bun-only server otherwise
 ENV NITRO_PRESET=node-server
-RUN bun run build
+RUN npm run build
 
 # Runtime is Node: Bun cannot dlopen better-sqlite3's native binding
 FROM node:26-slim AS runtime
