@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { ArrowLeftIcon } from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
+import { readLiveVoice, writeLiveVoice } from "#/lib/live-voice-preference";
+import type { LiveVoiceOption } from "#/lib/live-voices";
 import {
 	readSpeechProvider,
 	type SpeechKind,
@@ -12,6 +14,11 @@ import type { SpeechProviderOption } from "#/server/speech/speech-services";
 
 export interface SpeechSettings {
 	options: SpeechProviderOption[];
+	defaultId: string;
+}
+
+export interface LiveVoiceSettings {
+	options: readonly LiveVoiceOption[];
 	defaultId: string;
 }
 
@@ -34,8 +41,10 @@ const GROUPS: { kind: SpeechKind; title: string; hint: string }[] = [
  */
 export function SettingsPanel({
 	settings,
+	liveVoice,
 }: {
 	settings: Record<SpeechKind, SpeechSettings>;
+	liveVoice: LiveVoiceSettings;
 }) {
 	const router = useRouter();
 
@@ -70,10 +79,62 @@ export function SettingsPanel({
 				<ProviderGroup key={group.kind} {...group} {...settings[group.kind]} />
 			))}
 
+			<LiveVoiceGroup {...liveVoice} />
+
 			<p className="text-xs text-neutral-500">
 				Lựa chọn chỉ áp dụng cho trình duyệt này.
 			</p>
 		</section>
+	);
+}
+
+/**
+ * GPT-Live fixes its voice when a Phiên trực tiếp starts, so the browser sends this pick with
+ * the next session. The list comes from OpenAI's built-in Live voices, which has no Vietnamese
+ * voice yet; the model is still told to speak Vietnamese.
+ */
+function LiveVoiceGroup({ options, defaultId }: LiveVoiceSettings) {
+	// Read after mount: the server has no localStorage, and the first render must match its HTML.
+	const [stored, setStored] = useState<string | null>(null);
+	useEffect(() => setStored(readLiveVoice()), []);
+
+	const selected =
+		options.find((option) => option.id === stored)?.id ??
+		options.find((option) => option.id === defaultId)?.id ??
+		options[0]?.id ??
+		"";
+
+	function select(id: string) {
+		writeLiveVoice(id);
+		setStored(id);
+	}
+
+	return (
+		<fieldset className="flex flex-col gap-1.5">
+			<legend className="text-sm font-semibold text-primary-900">
+				Giọng trò chuyện trực tiếp
+			</legend>
+			<p className="text-xs text-neutral-600">
+				Chỉ dùng cho trang Trò chuyện trực tiếp (/live). Giọng cố định cho cả
+				phiên; đổi giọng cần bắt đầu phiên mới.
+			</p>
+			<select
+				aria-label="Giọng trò chuyện trực tiếp"
+				value={selected}
+				onChange={(event) => select(event.target.value)}
+				className="mt-1 w-full rounded-lg border border-primary-200/70 bg-white/70 px-3 py-2 text-sm text-neutral-800 outline-none focus:ring-2 focus:ring-primary-400"
+			>
+				{options.map((option) => (
+					<option key={option.id} value={option.id}>
+						{option.label} — {option.description}
+						{option.id === defaultId ? " (mặc định)" : ""}
+					</option>
+				))}
+			</select>
+			<p className="text-xs text-neutral-500">
+				GPT-Live chưa có voice tiếng Việt; model vẫn được dặn nói tiếng Việt.
+			</p>
+		</fieldset>
 	);
 }
 

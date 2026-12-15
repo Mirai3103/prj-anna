@@ -1,16 +1,17 @@
 /**
- * Fetches the Live2D files the repo must not commit (ADR-0002):
- * - Cubism Core, which is proprietary.
- * - The official sample model (Hiyori), which has its own license.
+ * Fetches the Live2D runtime the repo must not commit (ADR-0002):
+ * Cubism Core, which is proprietary.
  *
  * Runs on `bun install` (postinstall) and on `bun run live2d:fetch`. It does nothing when the
- * files for the pinned SDK are already in place. The paths it writes are what the app loads:
- * see `src/character/anna.ts` and `src/components/stage/live2d-assets.ts`.
+ * files for the pinned SDK are already in place. The character model under
+ * `public/live2d/models/hiyori/` is our own custom model and is never downloaded or replaced
+ * by this script. The core script path is what the app loads: see
+ * `src/components/stage/live2d-assets.ts`.
  *
  * Mirrors airi's DownloadLive2DSDK (@proj-airi/unplugin-live2d-sdk), but runs at install time.
  */
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { unzipSync } from "fflate";
 
@@ -29,7 +30,6 @@ const EXTRACTS = [
 		to: "cubism-core/live2dcubismcore.min.js",
 	},
 	{ from: `${SDK}/Core/LICENSE.md`, to: "cubism-core/LICENSE.md" },
-	{ from: `${SDK}/Samples/Resources/Hiyori/`, to: "models/hiyori/" },
 ];
 
 function destinationOf(entry: string): string | undefined {
@@ -67,7 +67,8 @@ async function main() {
 			!file.name.endsWith("/") && destinationOf(file.name) !== undefined,
 	});
 
-	await rm(outDir, { recursive: true, force: true });
+	// Only write the SDK files we extract; never wipe public/live2d, which also holds our
+	// custom model under models/hiyori/.
 	for (const [entry, data] of Object.entries(files)) {
 		const target = join(outDir, destinationOf(entry) as string);
 		await mkdir(dirname(target), { recursive: true });

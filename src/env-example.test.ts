@@ -26,6 +26,10 @@ describe(".env.example", () => {
 				"LLM_BASE_URL",
 				"LLM_API_KEY",
 				"LLM_MODEL",
+				"OPENAI_LIVE_API_KEY",
+				"LIVE_MODEL",
+				"LIVE_BACKEND_MODEL",
+				"LIVE_VOICE",
 				"STT_PROVIDER",
 				"TTS_PROVIDER",
 				"ELEVENLABS_API_KEY",
@@ -47,6 +51,7 @@ describe(".env.example", () => {
 		const keys = readEnvExampleKeys();
 
 		expect(keys.get("LLM_API_KEY")).toBe("");
+		expect(keys.get("OPENAI_LIVE_API_KEY")).toBe("");
 		expect(keys.get("ELEVENLABS_API_KEY")).toBe("");
 		expect(keys.get("VIENEU_API_KEY")).toBe("");
 		expect(keys.get("GOOGLE_STT_API_KEY")).toBe("");

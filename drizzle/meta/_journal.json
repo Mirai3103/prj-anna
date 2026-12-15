@@ -15,6 +15,13 @@
       "when": 1797165001479,
       "tag": "0001_small_ultragirl",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797324481764,
+      "tag": "0002_swift_namora",
+      "breakpoints": true
     }
   ]
 }

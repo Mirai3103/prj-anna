@@ -56,6 +56,10 @@ describe("persona tĩnh của Nhân vật Lan (Quản trò)", () => {
 		expect(anna.persona).toMatch(/Markdown/i);
 		expect(anna.persona).toMatch(/emoji/i);
 		expect(anna.persona).toMatch(/tiếng Anh/i);
+		// Chính system prompt cũng không dùng ký pháp Markdown để tránh LLM bắt chước định dạng
+		expect(anna.persona).not.toMatch(/^\s*#{1,6}\s/m);
+		expect(anna.persona).not.toMatch(/\*\*|`/);
+		expect(anna.persona).not.toMatch(/^\s*[-*]\s/m);
 	});
 
 	it("tuân thủ từ vựng miền trong GLOSSARY.md và không dùng từ cần tránh", () => {

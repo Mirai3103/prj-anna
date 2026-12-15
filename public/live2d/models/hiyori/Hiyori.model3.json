@@ -1,0 +1,36 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "Hiyori.moc3",
+		"Textures": [
+			"Hiyori.2048v3/texture_00.png",
+			"Hiyori.2048v3/texture_01.png"
+		],
+		"Physics": "Hiyori.physics3.json",
+		"DisplayInfo": "Hiyori.cdi3.json",
+		"Motions": {
+			"Idle": [
+				{
+					"File": "Hiyori.idle_smile.motion3.json"
+				}
+			]
+		}
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "EyeBlink",
+			"Ids": [
+				"ParamEyeLOpen",
+				"ParamEyeROpen"
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Name": "LipSync",
+			"Ids": [
+				"ParamMouthOpenY"
+			]
+		}
+	]
+}
