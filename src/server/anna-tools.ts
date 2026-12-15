@@ -87,7 +87,7 @@ export function createAnnaTools({
 
 		start_match: tool({
 			description:
-				"Khởi tạo một Ván chơi mới cho Cuộc trò chuyện hiện tại với 2 đến 6 Người chơi (mặc định mỗi người 10 tỏi, nợ 0, xuất phát Ô 0, đồng hồ đếm ngược 20 phút). Trả về bản tóm tắt trạng thái Ván chơi vừa tạo.",
+				"Khởi tạo một Ván chơi mới cho Cuộc trò chuyện hiện tại với 2 đến 6 Người chơi (mặc định mỗi người 0 tỏi, nợ 0, xuất phát Ô 0, đồng hồ đếm ngược 20 phút). Trả về bản tóm tắt trạng thái Ván chơi vừa tạo.",
 			inputSchema: jsonSchema<StartMatchInput>({
 				type: "object",
 				properties: {
@@ -102,7 +102,7 @@ export function createAnnaTools({
 					startingCash: {
 						type: "number",
 						description:
-							"Số tỏi ban đầu mỗi Người chơi nhận (mặc định 10 nếu không chỉ định).",
+							"Số tỏi ban đầu mỗi Người chơi nhận (mặc định 0 nếu không chỉ định).",
 					},
 					durationMinutes: {
 						anyOf: [{ type: "number" }, { type: "null" }],

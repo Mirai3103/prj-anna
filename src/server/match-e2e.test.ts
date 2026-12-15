@@ -61,10 +61,11 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 		const clock = controllableClock();
 		const model = new MockLanguageModelV4({
 			doStream: [
-				// Lượt 1: Khởi tạo Ván chơi (Minh, Lan Anh, Hùng — mặc định 10 tỏi, 20 phút)
+				// Lượt 1: Khởi tạo Ván chơi (Minh, Lan Anh, Hùng — 10 tỏi, mặc định 20 phút)
 				{
 					stream: toolCallStream("t1-start", "start_match", {
 						players: ["Minh", "Lan Anh", "Hùng"],
+						startingCash: 10,
 					}),
 				},
 				{

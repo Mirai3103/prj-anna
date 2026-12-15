@@ -67,7 +67,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 			output: {
 				ok: true,
 				players: ["Minh", "Lan Anh", "Hùng"],
-				startingCash: 10,
+				startingCash: 0,
 				durationMinutes: 20,
 				snapshot: {
 					status: "active",
@@ -79,21 +79,21 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 						expect.objectContaining({
 							name: "Minh",
 							tile: 0,
-							cash: 10,
+							cash: 0,
 							debt: 0,
 							houses: 0,
 						}),
 						expect.objectContaining({
 							name: "Lan Anh",
 							tile: 0,
-							cash: 10,
+							cash: 0,
 							debt: 0,
 							houses: 0,
 						}),
 						expect.objectContaining({
 							name: "Hùng",
 							tile: 0,
-							cash: 10,
+							cash: 0,
 							debt: 0,
 							houses: 0,
 						}),
@@ -105,7 +105,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 		const loaded = await backend.getConversation(id);
 		expect(loaded?.match).toMatchObject({
 			status: "active",
-			startingCash: 10,
+			startingCash: 0,
 			durationMinutes: 20,
 			elapsedMs: 0,
 			timerRunning: true,
@@ -118,7 +118,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 			{
 				name: "Minh",
 				tile: 0,
-				cash: 10,
+				cash: 0,
 				debt: 0,
 				bankrupt: false,
 				inSchool: false,
@@ -129,7 +129,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 			{
 				name: "Lan Anh",
 				tile: 0,
-				cash: 10,
+				cash: 0,
 				debt: 0,
 				bankrupt: false,
 				inSchool: false,
@@ -140,7 +140,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 			{
 				name: "Hùng",
 				tile: 0,
-				cash: 10,
+				cash: 0,
 				debt: 0,
 				bankrupt: false,
 				inSchool: false,
@@ -270,7 +270,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 					}),
 				},
 				{ stream: toolCallStream("c-read-2", "get_game_state", {}) },
-				{ stream: textStream("Hiện cả hai đang có 10 tỏi ở Ô Bắt đầu.") },
+				{ stream: textStream("Hiện cả hai đang có 0 tỏi ở Ô Bắt đầu.") },
 			],
 		});
 		const { backend } = setupBackend(model, {
@@ -300,7 +300,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 				hasMatch: true,
 				match: {
 					status: "active",
-					startingCash: 10,
+					startingCash: 0,
 					durationMinutes: 30,
 					timerRunning: true,
 					elapsedMs: 5_000,
@@ -315,7 +315,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 							name: "Hà",
 							tile: 0,
 							tileName: "Ô Bắt đầu",
-							cash: 10,
+							cash: 0,
 							debt: 0,
 							houses: 0,
 							ownedTiles: [],
@@ -325,7 +325,7 @@ describe("nền tảng Ván chơi qua seam Backend", () => {
 							name: "Nam",
 							tile: 0,
 							tileName: "Ô Bắt đầu",
-							cash: 10,
+							cash: 0,
 							debt: 0,
 							houses: 0,
 							ownedTiles: [],
