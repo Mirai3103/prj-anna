@@ -22,7 +22,7 @@ const FILL = 0.95;
  * TEMP: how much bigger than a whole-body fit the model is drawn. Its head stays near the top and
  * its legs run off the bottom, so the face reads at a glance. 1 fits the whole body.
  */
-const ZOOM = 3;
+const ZOOM = 2;
 /** TEMP: gap above the model's head, as a share of the Sân khấu height, to clear the phone header. */
 const TOP_GAP = 0.06;
 
