@@ -561,6 +561,36 @@ export function toolCardOfPart(
 }
 
 /**
+ * Thẻ cho một lời gọi tool của Phiên trực tiếp. Phía live không dùng UI message của AI SDK,
+ * nên dựng đúng hình dạng part mà `toolCardOfPart` đã biết.
+ */
+export function liveToolCard({
+	name,
+	callId,
+	output,
+	pending,
+}: {
+	name: string;
+	callId: string;
+	output?: unknown;
+	pending: boolean;
+}): { key: string; card: ToolCardView } | null {
+	const part = pending
+		? {
+				type: `tool-${name}`,
+				toolCallId: callId,
+				state: "input-available",
+			}
+		: {
+				type: `tool-${name}`,
+				toolCallId: callId,
+				state: "output-available",
+				output,
+			};
+	return toolCardOfPart(part as unknown as AnnaMessagePart);
+}
+
+/**
  * Chuyển các phần tử trong một tin nhắn thành danh sách khối hiển thị theo đúng thứ tự:
  * các đoạn văn bản liên tiếp gộp thành một bong bóng, mỗi lời gọi tool trở thành một thẻ tóm tắt gọn.
  */

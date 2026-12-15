@@ -9,8 +9,16 @@ Danh tính AI mà người chơi trò chuyện cùng: gồm persona (tính cách
 _Avoid_: Model (dễ nhầm với model LLM), avatar, bot
 
 **Cuộc trò chuyện (Conversation)**:
-Một chuỗi tin nhắn liên tục giữa người chơi và Nhân vật, được lưu lại để mở tiếp về sau.
+Một chuỗi tương tác liên tục giữa **Người chơi** và **Nhân vật**, gồm tin nhắn hoặc lời nói, được lưu lại để mở tiếp về sau.
 _Avoid_: Session, phiên, chat
+
+**Trò chuyện trực tiếp (Live talk)**:
+Chế độ trò chuyện bằng giọng nói hai chiều liên tục giữa **Người chơi** và **Nhân vật**, trong đó hai bên có thể nghe và nói cùng lúc.
+_Avoid_: Voice mode, realtime, gọi điện, chat thoại
+
+**Phiên trực tiếp (Live session)**:
+Một lần kết nối liên tục của **Trò chuyện trực tiếp**, thuộc về một **Cuộc trò chuyện** và kết thúc khi **Người chơi** dừng hoặc kết nối bị đóng.
+_Avoid_: Cuộc gọi, room, meeting
 
 **Sân khấu (Stage)**:
 Vùng màn hình dành cho Nhân vật hiện diện; mọi điều khiển khác nổi quanh nó chứ không chiếm chỗ của nó.

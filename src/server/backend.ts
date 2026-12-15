@@ -11,6 +11,7 @@ import { anna } from "#/character/anna";
 import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
 import type { MatchState } from "#/game/types";
+import { titleFrom } from "#/lib/conversation-title";
 import { speakableText } from "#/lib/speakable-text";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
 import { loadMatch } from "./match-store";
@@ -37,9 +38,6 @@ export const MAX_STEPS_PER_TURN = 8;
 
 /** The language the player speaks, as an ISO 639-1 code for the STT service. */
 const PLAYER_LANGUAGE = "vi";
-
-/** Longest Conversation title, in characters, ellipsis included. */
-const MAX_TITLE_LENGTH = 50;
 
 export type ConversationSummary = typeof conversations.$inferSelect;
 
@@ -139,6 +137,7 @@ export function createBackend({
 			return db
 				.select()
 				.from(conversations)
+				.where(eq(conversations.mode, "chat"))
 				.orderBy(desc(conversations.updatedAt), desc(sql`rowid`));
 		},
 
@@ -147,6 +146,7 @@ export function createBackend({
 			const conversation = {
 				id: crypto.randomUUID(),
 				title: null,
+				mode: "chat" as const,
 				createdAt,
 				updatedAt: createdAt,
 			};
@@ -249,16 +249,3 @@ export function createBackend({
 }
 
 export type Backend = ReturnType<typeof createBackend>;
-
-/**
- * The message on one line, cut to `MAX_TITLE_LENGTH` with an ellipsis. Counts code points of the
- * NFC form, so a cut never splits a Vietnamese letter from its tone mark.
- */
-function titleFrom(text: string): string {
-	const chars = [...text.normalize("NFC").replace(/\s+/g, " ").trim()];
-	if (chars.length <= MAX_TITLE_LENGTH) return chars.join("");
-	return `${chars
-		.slice(0, MAX_TITLE_LENGTH - 1)
-		.join("")
-		.trimEnd()}…`;
-}

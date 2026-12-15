@@ -30,6 +30,12 @@ describe("mouth follower", () => {
 		expect(hold(follower, 0.1, 300)).toBeGreaterThan(0.5);
 	});
 
+	it("still opens for a quiet TTS clip", () => {
+		// Vietnamese TTS from /api/speak peaks around RMS 0.04–0.07.
+		const follower = createMouthFollower();
+		expect(hold(follower, 0.04, 300)).toBeGreaterThan(0.3);
+	});
+
 	it("eases open instead of snapping on a single loud frame", () => {
 		const follower = createMouthFollower();
 		const afterOneFrame = follower.step(1, 1000 / 60);

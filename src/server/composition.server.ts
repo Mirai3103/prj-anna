@@ -6,6 +6,8 @@ import {
 } from "ai";
 import { createDb } from "#/db";
 import { type Backend, createBackend } from "./backend";
+import { createLiveService, type LiveService } from "./live/live-service";
+import { createOpenAILiveProvider } from "./live/openai-provider";
 import { readEnv, readServerEnv } from "./server-env";
 import { createElevenLabsSpeechToText } from "./speech/elevenlabs-stt";
 import { createElevenLabsTextToSpeech } from "./speech/elevenlabs-tts";
@@ -27,31 +29,58 @@ import { createVieNeuTextToSpeech } from "./speech/vieneu-tts";
  * database, randomness and clock.
  * Built on first use and kept on `globalThis` so dev hot reloads don't reopen the database.
  */
-const globalForBackend = globalThis as { annaBackend?: Backend };
-
-export function getBackend(): Backend {
-	globalForBackend.annaBackend ??= buildBackend();
-	return globalForBackend.annaBackend;
+interface Composition {
+	backend: Backend;
+	live: LiveService;
 }
 
-function buildBackend(): Backend {
+const globalForBackend = globalThis as { annaComposition?: Composition };
+
+export function getBackend(): Backend {
+	return getComposition().backend;
+}
+
+export function getLiveService(): LiveService {
+	return getComposition().live;
+}
+
+function getComposition(): Composition {
+	globalForBackend.annaComposition ??= buildComposition();
+	return globalForBackend.annaComposition;
+}
+
+function buildComposition(): Composition {
 	const env = readServerEnv(process.env);
 	const llm = createOpenAICompatible({
 		name: "llm",
 		baseURL: env.LLM_BASE_URL,
 		apiKey: env.LLM_API_KEY,
 	});
-	return createBackend({
-		model: wrapLanguageModel({
-			model: llm.chatModel(env.LLM_MODEL),
-			middleware: reasoningMiddleware(process.env.LLM_REASONING),
+	const db = createDb(env.DATABASE_URL);
+	const liveApiKey = process.env.OPENAI_LIVE_API_KEY?.trim();
+
+	return {
+		backend: createBackend({
+			model: wrapLanguageModel({
+				model: llm.chatModel(env.LLM_MODEL),
+				middleware: reasoningMiddleware(process.env.LLM_REASONING),
+			}),
+			stt: buildSpeechServices("STT_PROVIDER", STT_PROVIDERS, env.STT_PROVIDER),
+			tts: buildSpeechServices("TTS_PROVIDER", TTS_PROVIDERS, env.TTS_PROVIDER),
+			db,
+			random: Math.random,
+			now: () => new Date(),
 		}),
-		stt: buildSpeechServices("STT_PROVIDER", STT_PROVIDERS, env.STT_PROVIDER),
-		tts: buildSpeechServices("TTS_PROVIDER", TTS_PROVIDERS, env.TTS_PROVIDER),
-		db: createDb(env.DATABASE_URL),
-		random: Math.random,
-		now: () => new Date(),
-	});
+		live: createLiveService({
+			db,
+			provider: liveApiKey ? createOpenAILiveProvider(liveApiKey) : null,
+			liveModel: process.env.LIVE_MODEL?.trim() || "gpt-live-1.1",
+			backendModel: process.env.LIVE_BACKEND_MODEL?.trim() || "gpt-6-luna",
+			voice: process.env.LIVE_VOICE?.trim() || "marin",
+			random: Math.random,
+			now: () => new Date(),
+		}),
+	};
 }
 
 /**

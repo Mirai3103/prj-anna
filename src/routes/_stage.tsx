@@ -1,5 +1,6 @@
 import {
 	createFileRoute,
+	Link,
 	Outlet,
 	useMatch,
 	useNavigate,
@@ -28,6 +29,7 @@ import { Button } from "#/components/ui/button";
 import {
 	CloseIcon,
 	MenuIcon,
+	MicIcon,
 	SettingsIcon,
 	SpeakerIcon,
 	SpeakerOffIcon,
@@ -106,6 +108,7 @@ function StageLayout() {
 							conversations={conversations}
 							className="overflow-hidden"
 						/>
+						<LiveButton />
 						<SettingsButton />
 					</div>
 
@@ -214,6 +217,14 @@ function MobileHeader({
 						<SpeakerIcon className="size-5" />
 					)}
 				</Button>
+				<Link
+					to="/live"
+					aria-label="Trò chuyện trực tiếp"
+					title="Trò chuyện trực tiếp"
+					className="surface-overlay inline-flex size-12 shrink-0 items-center justify-center rounded-full text-primary-700 transition-colors hover:bg-primary-500/10"
+				>
+					<MicIcon className="size-5" />
+				</Link>
 				<SettingsButton size="lg" />
 				<Button
 					variant="ghost"
@@ -258,6 +269,20 @@ function MobileHeader({
 				</div>
 			)}
 		</header>
+	);
+}
+
+/** Opens the live-talk page. */
+function LiveButton() {
+	return (
+		<Link
+			to="/live"
+			aria-label="Trò chuyện trực tiếp"
+			title="Trò chuyện trực tiếp"
+			className="surface-overlay inline-flex size-10 shrink-0 items-center justify-center rounded-full text-primary-700 transition-colors hover:bg-primary-500/10"
+		>
+			<MicIcon className="size-5" />
+		</Link>
 	);
 }
 

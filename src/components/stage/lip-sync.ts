@@ -26,9 +26,13 @@ export function analyserLevelSource(analyser: AnalyserNode): VoiceLevelSource {
 }
 
 /** Levels under this are background noise and keep the mouth shut. */
-const NOISE_FLOOR = 0.02;
-/** Ordinary speech (RMS ≈ 0.1) opens the mouth to about two thirds. */
-const GAIN = 8;
+const NOISE_FLOOR = 0.01;
+/**
+ * Ordinary speech (RMS ≈ 0.1) opens the mouth all the way. TTS clips are often quieter:
+ * the Vietnamese voice arrives around RMS 0.02–0.07, which this gain still lifts to a
+ * clearly visible opening.
+ */
+const GAIN = 20;
 /** Time constant of the easing, so the mouth does not flicker frame to frame. */
 const SMOOTHING_MS = 60;
 /** Below this, a closing mouth snaps fully shut instead of easing forever. */
