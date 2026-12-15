@@ -1,0 +1,91 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "Hiyori.moc3",
+		"Textures": [
+			"Hiyori.2048v2/texture_00.png",
+			"Hiyori.2048v2/texture_01.png"
+		],
+		"Physics": "Hiyori.physics3.json",
+		"DisplayInfo": "Hiyori.cdi3.json",
+		"Expressions": [
+			{
+				"Name": "Smile",
+				"File": "Hiyori.smile.exp3.json"
+			},
+			{
+				"Name": "Sad",
+				"File": "Hiyori.sad.exp3.json"
+			},
+			{
+				"Name": "Angry",
+				"File": "Hiyori.angry.exp3.json"
+			},
+			{
+				"Name": "Surprised",
+				"File": "Hiyori.surprised.exp3.json"
+			},
+			{
+				"Name": "Shy",
+				"File": "Hiyori.shy.exp3.json"
+			},
+			{
+				"Name": "Sleepy",
+				"File": "Hiyori.sleepy.exp3.json"
+			},
+			{
+				"Name": "Gloomy",
+				"File": "Hiyori.gloom.exp3.json"
+			}
+		],
+		"Motions": {
+			"Idle": [
+				{
+					"File": "Hiyori.idle_smile.motion3.json"
+				}
+			],
+			"Blink": [
+				{
+					"File": "Hiyori.modifier_6d3333.motion3.json"
+				}
+			],
+			"Nod": [
+				{
+					"File": "Hiyori.modifier_6d3334.motion3.json"
+				}
+			],
+			"Shake": [
+				{
+					"File": "Hiyori.modifier_6d3335.motion3.json"
+				}
+			],
+			"Talk": [
+				{
+					"File": "Hiyori.modifier_6d3336.motion3.json"
+				}
+			],
+			"LipSync": [
+				{
+					"File": "Hiyori.lipSync.motion3.json"
+				}
+			]
+		}
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "EyeBlink",
+			"Ids": [
+				"ParamEyeLOpen",
+				"ParamEyeROpen"
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Name": "LipSync",
+			"Ids": [
+				"ParamMouthOpenY"
+			]
+		}
+	]
+}

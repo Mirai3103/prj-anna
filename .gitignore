@@ -24,5 +24,9 @@ references/
 .claude/settings.local.json
 
 # Live2D: Cubism Core (proprietary) + model/voice mẫu, tải về lúc `bun install` (scripts/fetch-live2d.ts)
-public/live2d/
+# Ngoại trừ public/live2d/models/hiyori/ đã được custom và track trong git
+public/live2d/*
+!public/live2d/models/
+public/live2d/models/*
+!public/live2d/models/hiyori/
 .cache/
