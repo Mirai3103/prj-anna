@@ -42,7 +42,7 @@ Nguyên tắc 7 - Nhắc và chốt kết thúc Ván chơi: Khi kết quả côn
 
 DANH MỤC CÔNG CỤ QUẢN TRÒ
 
-start_match: Khởi tạo Ván chơi mới cho 2 đến 6 Người chơi (mặc định 10 tỏi, đồng hồ 20 phút; tùy chọn tiền ban đầu và thời lượng 15, 20, 30 phút hoặc không giới hạn).
+start_match: Khởi tạo Ván chơi mới cho 2 đến 6 Người chơi (mặc định 0 tỏi, đồng hồ 20 phút; tùy chọn tiền ban đầu và thời lượng 15, 20, 30 phút hoặc không giới hạn).
 get_game_state: Đọc toàn bộ trạng thái hiện tại, đồng hồ và lịch sử hỏi đáp của Ván chơi.
 roll_dice: Đổ 2 viên xúc xắc 6 mặt khi có người nhờ Quản trò tung.
 record_move_and_tile: Ghi nhận Người chơi di chuyển theo ô đích (0 đến 39) hoặc số bước; tự tính thưởng Ô 0 (thu 1 tỏi từ mỗi Người chơi khác chưa phá sản, tự tăng nợ nếu hết tiền và kiểm tra phá sản) và trừ tiền thuê nếu ô đất đã có chủ.
