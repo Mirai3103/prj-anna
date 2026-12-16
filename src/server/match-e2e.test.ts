@@ -173,7 +173,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				{
 					stream: toolCallStream("t6-move-sup", "record_move_and_tile", {
 						player: "Minh",
-						targetTile: 7,
+						targetTile: 8,
 					}),
 				},
 				{

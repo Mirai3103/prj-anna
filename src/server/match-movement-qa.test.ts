@@ -23,7 +23,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				{
 					stream: toolCallStream("c-move-1", "record_move_and_tile", {
 						player: "Minh",
-						steps: 6,
+						steps: 5,
 					}),
 				},
 				{
@@ -56,12 +56,12 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				ok: true,
 				player: "Minh",
 				fromTile: 0,
-				toTile: 6,
+				toTile: 5,
 				passedStart: false,
 				tile: {
-					index: 6,
+					index: 5,
 					kind: "property",
-					name: "Biển Mỹ Khê",
+					name: "Tỏi cô đơn Lý Sơn",
 					price: 6,
 					rent: 2,
 					resale: 4,
@@ -75,7 +75,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-move-2")).toMatchObject({
 			output: {
 				ok: true,
-				fromTile: 6,
+				fromTile: 5,
 				toTile: 38,
 				passedStart: false,
 			},
@@ -202,7 +202,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				{
 					stream: toolCallStream("c-rent-short", "record_move_and_tile", {
 						player: "Minh",
-						targetTile: 33,
+						targetTile: 34,
 					}),
 				},
 				{ stream: textStream("Minh cần xoay thêm tiền để trả thuê nhé!") },
@@ -215,8 +215,8 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 
 		const seeded = await loadMatch(db, id);
 		if (seeded) {
-			// Tile 4 (price 6 → rent 2), Tile 33 (price 10 → rent 5) owned by Vy.
-			seeded.properties = { "4": "Vy", "33": "Vy" };
+			// Tile 4 (price 6 → rent 2), Tile 34 (price 10 → rent 5) owned by Vy.
+			seeded.properties = { "4": "Vy", "34": "Vy" };
 			await saveMatch(db, id, seeded, new Date(Date.UTC(2026, 0, 1, 0, 1, 0)));
 		}
 
@@ -238,11 +238,11 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			},
 		});
 
-		// Second move: Minh has 2 tỏi, Tile 33 rent is 5 → insufficient cash, shortfall 3, NO auto-debt!
+		// Second move: Minh has 2 tỏi, Tile 34 rent is 5 → insufficient cash, shortfall 3, NO auto-debt!
 		expect(findToolOutput(chunks, "c-rent-short")).toMatchObject({
 			output: {
 				ok: true,
-				toTile: 33,
+				toTile: 34,
 				rentPayment: {
 					owner: "Vy",
 					amount: 5,
@@ -258,7 +258,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 
 		const loaded = await backend.getConversation(id);
 		expect(loaded?.match?.players).toMatchObject([
-			{ name: "Minh", tile: 33, cash: 2, debt: 0 },
+			{ name: "Minh", tile: 34, cash: 2, debt: 0 },
 			{ name: "Vy", tile: 0, cash: 6, debt: 0 },
 		]);
 	});
@@ -339,7 +339,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				{
 					stream: toolCallStream("c-draw-theme", "draw_question", {
 						player: "Minh",
-						tile: 12,
+						tile: 21,
 						difficulty: "easy",
 					}),
 				},
@@ -356,7 +356,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				},
 				{
 					stream: toolCallStream("c-draw-nonprop", "draw_question", {
-						tile: 5,
+						tile: 2,
 						difficulty: "medium",
 					}),
 				},
@@ -372,12 +372,12 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			await backend.sendMessage(id, { id: "u1", text: "Khởi tạo" }),
 		);
 
-		// Seed Vy stuck on Tile 3 ("Di sản") having failed easy & medium — only hard remains.
+		// Seed Vy stuck on Tile 4 ("Chùa Thiên Ấn", "Di tích") having failed easy & medium — only hard remains.
 		const seeded = await loadMatch(db, id);
 		if (seeded) {
-			seeded.players[1].tile = 3;
+			seeded.players[1].tile = 4;
 			seeded.players[1].stuckCard = {
-				tile: 3,
+				tile: 4,
 				failedDifficulties: ["easy", "medium"],
 			};
 			await saveMatch(db, id, seeded, new Date(Date.UTC(2026, 0, 1, 0, 1, 0)));
@@ -390,12 +390,12 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			}),
 		);
 
-		// Tile 12 is "Cổng Tò Vò Lý Sơn" (topic: "Cổng Tò Vò"), easy question in catalog is dt-cong-to-vo-easy.
+		// Tile 21 is "Cổng Tò Vò" (topic: "Cổng Tò Vò"), easy question in catalog is dt-cong-to-vo-easy.
 		expect(findToolOutput(chunks, "c-draw-theme")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 12,
-				tileName: "Cổng Tò Vò Lý Sơn",
+				tile: 21,
+				tileName: "Cổng Tò Vò",
 				theme: "Di tích",
 				themeMatched: true,
 				difficulty: "easy",
@@ -405,7 +405,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			},
 		});
 
-		// Vy already failed easy & medium on Tile 3 → requesting easy is rejected with remainingDifficulties: ["hard"].
+		// Vy already failed easy & medium on Tile 4 → requesting easy is rejected with remainingDifficulties: ["hard"].
 		expect(findToolOutput(chunks, "c-draw-blocked")).toMatchObject({
 			output: {
 				ok: false,
@@ -418,7 +418,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-draw-auto")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 3,
+				tile: 4,
 				theme: "Di tích",
 				themeMatched: true,
 				difficulty: "hard",
@@ -427,7 +427,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			},
 		});
 
-		// Drawing on non-property tile (Tile 5 Challenge) succeeds with a soft warning (ADR-0004).
+		// Drawing on non-property tile (Tile 2 Challenge) succeeds with a soft warning (ADR-0004).
 		const nonPropOut = findToolOutput(chunks, "c-draw-nonprop") as
 			| { output?: { ok: boolean; difficulty: string; warnings: string[] } }
 			| undefined;
@@ -458,10 +458,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Free-form physical card NOT in catalog on Tile 33 (price 10), Easy (+1 tỏi -> 7 tỏi, shortfall 3 to buy).
+					// Free-form physical card NOT in catalog on Tile 34 (price 10), Easy (+1 tỏi -> 7 tỏi, shortfall 3 to buy).
 					stream: toolCallStream("c-qa-freeform", "record_question_result", {
 						player: "Minh",
-						tile: 33,
+						tile: 34,
 						difficulty: "easy",
 						question: "Thẻ giấy tự do: Gốm Mỹ Thiện nổi tiếng ở huyện nào?",
 						playerAnswer: "Bình Sơn",
@@ -471,10 +471,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Combined move passing Tile 0 (33 -> 2, +1 tỏi from Vy) + Medium (+2 tỏi -> 10 tỏi) on Tile 2 (price 5).
+					// Combined move passing Tile 0 (34 -> 3, +1 tỏi from Vy) + Medium (+2 tỏi -> 10 tỏi) on Tile 3 (price 5).
 					stream: toolCallStream("c-qa-wrap", "record_question_result", {
 						player: "Minh",
-						tile: 2,
+						tile: 3,
 						difficulty: "medium",
 						question:
 							"Thẻ giấy: Thành cổ Quảng Ngãi được xây dựng từ triều đại nào?",
@@ -493,7 +493,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		const chunks = await readAll(
 			await backend.sendMessage(id, {
 				id: "u1",
-				text: "Minh đi ô 4, ô 33 rồi vòng qua ô 2 trả lời câu hỏi",
+				text: "Minh đi ô 4, ô 34 rồi vòng qua ô 3 trả lời câu hỏi",
 			}),
 		);
 
@@ -502,7 +502,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				ok: true,
 				player: "Minh",
 				tile: 4,
-				tileName: "Cầu Cổ Lũy",
+				tileName: "Chùa Thiên Ấn",
 				difficulty: "hard",
 				correct: true,
 				reward: 3,
@@ -530,13 +530,13 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-qa-freeform")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 33,
+				tile: 34,
 				difficulty: "easy",
 				correct: true,
 				reward: 1,
 				catalogMatch: null,
 				purchaseOption: {
-					tile: 33,
+					tile: 34,
 					price: 10,
 					unowned: true,
 					affordable: false,
@@ -548,18 +548,18 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-qa-wrap")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 2,
+				tile: 3,
 				difficulty: "medium",
 				correct: true,
 				reward: 2,
 				move: {
-					fromTile: 33,
-					toTile: 2,
+					fromTile: 34,
+					toTile: 3,
 					passedStart: true,
 					startPayout: { totalCollected: 1 },
 				},
 				purchaseOption: {
-					tile: 2,
+					tile: 3,
 					price: 5,
 					unowned: true,
 					affordable: true,
@@ -571,7 +571,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		const loaded = await backend.getConversation(id);
 		// Cash: 3 + 3 (hard) + 1 (easy) + 1 (Tile 0) + 2 (medium) = 10; Vy: 3 - 1 = 2.
 		expect(loaded?.match?.players).toMatchObject([
-			{ name: "Minh", tile: 2, cash: 10, stuckCard: null },
+			{ name: "Minh", tile: 3, cash: 10, stuckCard: null },
 			{ name: "Vy", tile: 0, cash: 2 },
 		]);
 		expect(loaded?.match?.qaHistory).toHaveLength(3);
@@ -586,7 +586,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(loaded?.match?.qaHistory[0]?.explanation).toContain("Sắc tứ");
 		expect(loaded?.match?.qaHistory[1]).toMatchObject({
 			player: "Minh",
-			tile: 33,
+			tile: 34,
 			difficulty: "easy",
 			playerAnswer: "Bình Sơn",
 			correct: true,
@@ -607,25 +607,25 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				{
 					stream: toolCallStream("c-move", "record_move_and_tile", {
 						player: "Minh",
-						targetTile: 18,
+						targetTile: 19,
 					}),
 				},
 				{
 					stream: toolCallStream("c-miss-1", "record_question_result", {
 						player: "Minh",
 						difficulty: "easy",
-						question: "Câu dễ ô 18?",
+						question: "Câu dễ ô 19?",
 						playerAnswer: "Không biết",
 						correct: false,
-						explanation: "Đáp án là Biển Khe Hai.",
+						explanation: "Đáp án là Xôi măng cá nục.",
 					}),
 				},
 				{
 					stream: toolCallStream("c-miss-2", "record_question_result", {
 						player: "Minh",
-						tile: 18,
+						tile: 19,
 						difficulty: "medium",
-						question: "Câu vừa ô 18?",
+						question: "Câu vừa ô 19?",
 						playerAnswer: "Sai nữa",
 						correct: false,
 						explanation: "Giải thích câu vừa.",
@@ -671,7 +671,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		});
 
 		const loaded = await backend.getConversation(id);
-		// Minh was at Tile 18 -> sent straight to Tile 10 (detained), NO Tile 0 payout (both still have 10 cash).
+		// Minh was at Tile 19 -> sent straight to Tile 10 (detained), NO Tile 0 payout (both still have 10 cash).
 		expect(loaded?.match?.players).toMatchObject([
 			{
 				name: "Minh",
@@ -689,9 +689,9 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		]);
 		// Steal window remains open for the 2nd missed Medium question.
 		expect(loaded?.match?.activeSteal).toEqual({
-			tile: 18,
+			tile: 19,
 			difficulty: "medium",
-			question: "Câu vừa ô 18?",
+			question: "Câu vừa ô 19?",
 			originalPlayer: "Minh",
 			reward: 2,
 			status: "open",
@@ -859,10 +859,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Combined move (2 -> 6 owned by Vy, rent 2) + Easy question (+1 tỏi) on Tile 6 ("Biển Mỹ Khê"): net -1 tỏi.
+					// Combined move (2 -> 5 owned by Vy, rent 2) + Easy question (+1 tỏi) on Tile 5 ("Tỏi cô đơn Lý Sơn"): net -1 tỏi.
 					stream: toolCallStream("c-move-rent-qa", "record_question_result", {
 						player: "Minh",
-						tile: 6,
+						tile: 5,
 						difficulty: "easy",
 						question:
 							"Vụ thảm sát Sơn Mỹ xảy ra tại xã nào của tỉnh Quảng Ngãi?",
@@ -871,10 +871,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Draw easy question on Tile 6 — dt-son-my-easy was already asked above, so it must pick another unused easy question!
+					// Draw easy question on Tile 1 ("Khu chứng tích Sơn Mỹ") — dt-son-my-easy was already asked above, so it must pick another unused easy question!
 					stream: toolCallStream("c-draw-next", "draw_question", {
 						player: "Minh",
-						tile: 6,
+						tile: 1,
 						difficulty: "easy",
 					}),
 				},
@@ -896,7 +896,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			seeded.players[1].cash = 0;
 			seeded.players[1].debt = 8;
 			seeded.players[2].bankrupt = true;
-			seeded.properties = { "6": "Vy" };
+			seeded.properties = { "5": "Vy" };
 			await saveMatch(db, id, seeded, new Date(Date.UTC(2026, 0, 1, 0, 1, 0)));
 		}
 
@@ -928,11 +928,11 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-move-rent-qa")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 6,
+				tile: 5,
 				reward: 1,
 				move: {
 					fromTile: 2,
-					toTile: 6,
+					toTile: 5,
 					rentPayment: {
 						owner: "Vy",
 						amount: 2,
@@ -942,7 +942,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				},
 				catalogMatch: { id: "dt-son-my-easy" },
 				purchaseOption: {
-					tile: 6,
+					tile: 5,
 					unowned: false,
 					owner: "Vy",
 					affordable: false,
@@ -959,7 +959,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		const loaded = await backend.getConversation(id);
 		// Minh: 5 + 1 (Tile 0) - 2 (rent) + 1 (easy) = 5; Vy: 0 + 2 (rent) = 2, debt = 9 (still active!).
 		expect(loaded?.match?.players).toMatchObject([
-			{ name: "Minh", tile: 6, cash: 5, debt: 0, bankrupt: false },
+			{ name: "Minh", tile: 5, cash: 5, debt: 0, bankrupt: false },
 			{ name: "Vy", tile: 0, cash: 2, debt: 9, bankrupt: false },
 			{ name: "Hùng", bankrupt: true },
 		]);

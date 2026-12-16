@@ -21,10 +21,10 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 					}),
 				},
 				{
-					// Di chuyển Minh tới Ô 5 (Ô Thử thách)
+					// Di chuyển Minh tới Ô 2 (Ô Thử thách)
 					stream: toolCallStream("c-move", "record_move_and_tile", {
 						player: "Minh",
-						targetTile: 5,
+						targetTile: 2,
 					}),
 				},
 				{
@@ -261,10 +261,10 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 					}),
 				},
 				{
-					// Di chuyển Minh tới Ô 7 (Ô Trợ năng)
+					// Di chuyển Minh tới Ô 8 (Ô Trợ năng)
 					stream: toolCallStream("c-move", "record_move_and_tile", {
 						player: "Minh",
-						targetTile: 7,
+						targetTile: 8,
 					}),
 				},
 				{
@@ -828,11 +828,11 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 					}),
 				},
 				{
-					// Lô sửa lỗi: sửa tiền của Minh nhưng gắn chủ cho Ô 5 (Ô Thử thách, không phải Đất câu hỏi) -> phải hủy cả lô
+					// Lô sửa lỗi: sửa tiền của Minh nhưng gắn chủ cho Ô 2 (Ô Thử thách, không phải Đất câu hỏi) -> phải hủy cả lô
 					stream: toolCallStream("c-invalid-batch", "adjust_game_state", {
 						reason: "Thử sửa lỗi",
 						playerAdjustments: [{ player: "Minh", cash: 99 }],
-						propertyAdjustments: [{ tile: 5, owner: "Minh" }],
+						propertyAdjustments: [{ tile: 2, owner: "Minh" }],
 					}),
 				},
 				{

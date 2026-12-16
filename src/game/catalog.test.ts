@@ -46,6 +46,17 @@ describe("bộ dữ liệu bản đồ 40 ô", () => {
 			challenge: 8,
 			support: 3,
 		});
+
+		expect(
+			BOARD_TILES.filter((tile) => tile.kind === "challenge").map(
+				(tile) => tile.index,
+			),
+		).toEqual([2, 6, 14, 18, 25, 29, 33, 38]);
+		expect(
+			BOARD_TILES.filter((tile) => tile.kind === "support").map(
+				(tile) => tile.index,
+			),
+		).toEqual([8, 16, 37]);
 	});
 
 	it("27 ô Đất câu hỏi có giá mua 5–10 tỏi và tiền thuê / bán lại khớp bảng giá chính thức", () => {
@@ -118,6 +129,74 @@ describe("ngân hàng câu hỏi và bộ thẻ mẫu", () => {
 				QUESTION_BANK.filter((q) => q.difficulty === difficulty),
 			).toHaveLength(27);
 		}
+	});
+
+	it("mọi ô Đất câu hỏi trên bàn cờ đều khớp đúng 1-1 với một chủ đề riêng biệt trong ngân hàng câu hỏi ở cả 3 mức", () => {
+		const propertyTiles = BOARD_TILES.filter(
+			(tile) => tile.kind === "property",
+		);
+		expect(propertyTiles).toHaveLength(27);
+
+		const themeCounts = new Map<string, number>();
+		const matchedTopics = new Set<string>();
+		const matchedQuestionIds = new Set<string>();
+
+		for (const tile of propertyTiles) {
+			themeCounts.set(tile.theme, (themeCounts.get(tile.theme) ?? 0) + 1);
+			for (const difficulty of ["easy", "medium", "hard"] as const) {
+				const drawn = drawCatalogQuestion({
+					difficulty,
+					theme: tile.theme,
+					tileName: tile.name,
+					random: () => 0,
+				});
+				expect(
+					drawn,
+					`Không rút được câu ${difficulty} cho ô ${tile.name}`,
+				).not.toBeNull();
+				if (!drawn) continue;
+				expect(drawn.theme).toBe(tile.theme);
+				expect(isQuestionThemeMatch(drawn, tile.theme, tile.name)).toBe(true);
+				matchedTopics.add(drawn.topic ?? "");
+				matchedQuestionIds.add(drawn.id);
+			}
+		}
+
+		expect(Object.fromEntries(themeCounts)).toEqual({
+			"Di tích": 9,
+			"Đặc sản": 9,
+			"Văn hóa": 9,
+		});
+		expect(matchedTopics.size).toBe(27);
+		expect(matchedQuestionIds.size).toBe(81);
+
+		// Đảm bảo hai ô dễ nhầm không trùng lặp chủ đề:
+		// - Ô 15 "Văn hóa Sa Huỳnh" (Văn hóa) vs Ô 17 "Di tích văn hóa Sa Huỳnh" (Di tích)
+		// - Ô 39 "Don" vs Ô 5 "Tỏi cô đơn Lý Sơn"
+		const vhSaHuynh = drawCatalogQuestion({
+			difficulty: "easy",
+			theme: "Văn hóa",
+			tileName: "Văn hóa Sa Huỳnh",
+			random: () => 0,
+		});
+		const dtSaHuynh = drawCatalogQuestion({
+			difficulty: "easy",
+			theme: "Di tích",
+			tileName: "Di tích văn hóa Sa Huỳnh",
+			random: () => 0,
+		});
+		expect(vhSaHuynh?.topic).toBe(
+			"Tục chôn người chết trong chum - Văn hóa Sa Huỳnh",
+		);
+		expect(dtSaHuynh?.topic).toBe("Di tích văn hóa Sa Huỳnh");
+
+		const don = drawCatalogQuestion({
+			difficulty: "easy",
+			theme: "Đặc sản",
+			tileName: "Don",
+			random: () => 0,
+		});
+		expect(don?.topic).toBe("Don");
 	});
 
 	it("ưu tiên bốc đúng chủ đề theo tên ô bàn cờ và khớp nhóm chủ đề", () => {

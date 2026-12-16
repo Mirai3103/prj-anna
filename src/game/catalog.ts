@@ -72,51 +72,52 @@ function propertyTile(
 }
 
 /**
- * Bản đồ 40 ô mẫu cho "Chinh Phục Xứ Quảng – Dựng Xây Cơ Ngơi" (chỉ số 0–39).
- * Phân bổ chuẩn luật: 1 ô Bắt đầu (0), 1 ô Trường học (10), 27 ô Đất câu hỏi, 8 ô Thử thách, 3 ô Trợ năng.
- * Dữ liệu địa danh tạm mock và tách biệt khỏi logic engine để thay bằng bộ chính thức về sau.
+ * Bản đồ 40 ô chính thức của "Quảng Ngãi Ký: Khám phá di sản – Dựng xây cơ ngơi" (chỉ số 0–39, chiều kim đồng hồ).
+ * Phân bổ chuẩn luật: 1 ô Bắt đầu (0), 1 ô Trường học (10), 27 ô Đất câu hỏi (9 Di tích, 9 Đặc sản, 9 Văn hóa),
+ * 8 ô Thử thách (2, 6, 14, 18, 25, 29, 33, 38), 3 ô Trợ năng (8, 16, 37).
+ * Lưu ý: giá mua nhà (5–10 tỏi) của từng ô đất hiện đang tạm phân bổ tăng dần theo vòng bàn cờ chờ chốt giá chính thức.
  */
 export const BOARD_TILES: readonly BoardTile[] = [
 	{ index: 0, kind: "start", name: "Ô Bắt đầu" },
-	propertyTile(1, "Núi Ấn Sông Trà", "Danh thắng", 5),
-	propertyTile(2, "Thành cổ Quảng Ngãi", "Lịch sử", 5),
-	propertyTile(3, "Chùa Thiên Ấn", "Di sản", 5),
-	propertyTile(4, "Cầu Cổ Lũy", "Địa danh", 6),
-	{ index: 5, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(6, "Biển Mỹ Khê", "Du lịch biển", 6),
-	{ index: 7, kind: "support", name: "Ô Trợ năng" },
-	propertyTile(8, "Khu chứng tích Sơn Mỹ", "Lịch sử", 6),
-	propertyTile(9, "Rừng dừa nước Tịnh Khê", "Sinh thái", 6),
+	propertyTile(1, "Khu chứng tích Sơn Mỹ", "Di tích", 5),
+	{ index: 2, kind: "challenge", name: "Ô Thử thách" },
+	propertyTile(3, "Trình diễn chiêng ba người Hrê", "Văn hóa", 5),
+	propertyTile(4, "Chùa Thiên Ấn", "Di tích", 6),
+	propertyTile(5, "Tỏi cô đơn Lý Sơn", "Đặc sản", 6),
+	{ index: 6, kind: "challenge", name: "Ô Thử thách" },
+	propertyTile(7, "Cơm lam", "Đặc sản", 6),
+	{ index: 8, kind: "support", name: "Ô Trợ năng" },
+	propertyTile(9, "Dệt thổ cẩm Làng Teng", "Văn hóa", 6),
 	{ index: 10, kind: "school", name: "Trường học" },
-	propertyTile(11, "Cảng Sa Kỳ", "Biển đảo", 6),
-	propertyTile(12, "Cổng Tò Vò Lý Sơn", "Biển đảo", 7),
-	propertyTile(13, "Đỉnh Thới Lới", "Biển đảo", 7),
+	propertyTile(11, "Thịt trâu gác bếp", "Đặc sản", 6),
+	propertyTile(12, "Nghề làm gốm cổ Mỹ Thiện", "Văn hóa", 7),
+	propertyTile(13, "Nhà thờ gỗ Kon Tum", "Di tích", 7),
 	{ index: 14, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(15, "Chùa Hang Lý Sơn", "Di sản", 7),
-	propertyTile(16, "Đảo Bé An Bình", "Biển đảo", 7),
-	propertyTile(17, "Nhà trưng bày Hải đội Hoàng Sa", "Lịch sử", 7),
-	propertyTile(18, "Biển Khe Hai", "Du lịch biển", 8),
-	{ index: 19, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(20, "Khu kinh tế Dung Quất", "Kinh tế", 8),
-	{ index: 21, kind: "support", name: "Ô Trợ năng" },
-	propertyTile(22, "Bãi biển Sa Huỳnh", "Di sản", 8),
-	{ index: 23, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(24, "Đồng muối Sa Huỳnh", "Văn hóa", 8),
-	propertyTile(25, "Đầm An Khê", "Di sản", 8),
-	propertyTile(26, "Văn hóa Sa Huỳnh", "Khảo cổ", 9),
-	propertyTile(27, "Bệnh xá Đặng Thùy Trâm", "Lịch sử", 9),
-	{ index: 28, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(29, "Thác Trắng Minh Long", "Sinh thái", 9),
-	propertyTile(30, "Khu di tích Khởi nghĩa Ba Tơ", "Lịch sử", 9),
-	propertyTile(31, "Suối khoáng nóng Nghĩa Thuận", "Du lịch", 9),
-	{ index: 32, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(33, "Làng gốm Mỹ Thiện", "Làng nghề", 10),
-	{ index: 34, kind: "support", name: "Ô Trợ năng" },
-	{ index: 35, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(36, "Ẩm thực Cá bống sông Trà", "Ẩm thực", 10),
-	propertyTile(37, "Kẹo gương và Mạch nha Quảng Ngãi", "Ẩm thực", 10),
+	propertyTile(15, "Văn hóa Sa Huỳnh", "Văn hóa", 7),
+	{ index: 16, kind: "support", name: "Ô Trợ năng" },
+	propertyTile(17, "Di tích văn hóa Sa Huỳnh", "Di tích", 7),
+	{ index: 18, kind: "challenge", name: "Ô Thử thách" },
+	propertyTile(19, "Xôi măng cá nục", "Đặc sản", 8),
+	propertyTile(20, "Kiến trúc cổ Trường Lũy", "Văn hóa", 8),
+	propertyTile(21, "Cổng Tò Vò", "Di tích", 8),
+	propertyTile(22, "Rượu cần", "Đặc sản", 8),
+	propertyTile(23, "Bài chòi, hát sắc bùa", "Văn hóa", 8),
+	propertyTile(24, "Chùa Minh Đức", "Di tích", 8),
+	{ index: 25, kind: "challenge", name: "Ô Thử thách" },
+	propertyTile(26, "Lễ Khao lề thế lính Hoàng Sa", "Văn hóa", 9),
+	propertyTile(27, "Cá niên nướng", "Đặc sản", 9),
+	propertyTile(28, "Nhà ngục Kon Tum", "Di tích", 9),
+	{ index: 29, kind: "challenge", name: "Ô Thử thách" },
+	propertyTile(30, "Ram bắp", "Đặc sản", 9),
+	propertyTile(31, "Nghệ thuật múa Cà Đáo của dân tộc Co", "Văn hóa", 9),
+	propertyTile(32, "Trụ sở UBKC hành chính Nam Trung Bộ", "Di tích", 9),
+	{ index: 33, kind: "challenge", name: "Ô Thử thách" },
+	propertyTile(34, "Cá bống sông Trà", "Đặc sản", 10),
+	propertyTile(35, "Tín ngưỡng thờ cúng cá Ông", "Văn hóa", 10),
+	propertyTile(36, "Di tích Khởi nghĩa Ba Tơ", "Di tích", 10),
+	{ index: 37, kind: "support", name: "Ô Trợ năng" },
 	{ index: 38, kind: "challenge", name: "Ô Thử thách" },
-	propertyTile(39, "Vương quốc Tỏi Lý Sơn", "Đặc sản", 10),
+	propertyTile(39, "Don", "Đặc sản", 10),
 ];
 
 /** Tra cứu ô bàn cờ theo chỉ số 0–39. */
@@ -287,15 +288,21 @@ const TILE_THEME_CATEGORY_ALIASES: Record<string, readonly string[]> = {
 };
 
 const TILE_NAME_TOPIC_ALIASES: Record<string, readonly string[]> = {
+	"trinh dien chieng ba nguoi hre": [
+		"nghe thuat trinh dien chieng ba cua nguoi hre",
+	],
+	"det tho cam lang teng": ["nghe det tho cam lang teng dan toc hre"],
+	"van hoa sa huynh": ["tuc chon nguoi chet trong chum van hoa sa huynh"],
+	"kien truc co truong luy": ["van hoa kien truc co truong luy"],
+	"bai choi hat sac bua": ["nghe thuat bai choi hat sac bua"],
+	"tru so ubkc hanh chinh nam trung bo": [
+		"di tich tru so uy ban khang chien hanh chinh nam trung bo",
+	],
+	"tin nguong tho cung ca ong": ["tin nguong tho cung ca ong tuc tho ca voi"],
+	// Các cách gọi ngắn / mở rộng khi Người điều phối đọc tên ô ngoài đời
 	"cong to vo ly son": ["cong to vo"],
 	"khu di tich khoi nghia ba to": ["di tich khoi nghia ba to"],
 	"nha trung bay hai doi hoang sa": ["le khao le the linh hoang sa"],
-	"van hoa sa huynh": [
-		"di tich van hoa sa huynh",
-		"tuc chon nguoi chet trong chum van hoa sa huynh",
-	],
-	"bai bien sa huynh": ["di tich van hoa sa huynh"],
-	"dam an khe": ["di tich van hoa sa huynh"],
 	"lang gom my thien": ["nghe lam gom co my thien"],
 	"am thuc ca bong song tra": ["ca bong song tra"],
 	"vuong quoc toi ly son": ["toi co don ly son"],
@@ -308,8 +315,9 @@ function matchesTileTopic(entry: QuestionEntry, tileName?: string): boolean {
 	if (!normTile || !normTopic) return false;
 	if (normTile === normTopic) return true;
 	const aliases = TILE_NAME_TOPIC_ALIASES[normTile];
-	if (aliases?.includes(normTopic)) return true;
+	if (aliases) return aliases.includes(normTopic);
 	return (
+		normTile.length >= 6 &&
 		normTopic.length >= 6 &&
 		(normTile.includes(normTopic) || normTopic.includes(normTile))
 	);

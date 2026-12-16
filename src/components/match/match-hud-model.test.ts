@@ -44,7 +44,7 @@ function makeMatch(overrides: Partial<MatchState> = {}): MatchState {
 				stuckCard: null,
 			},
 		],
-		properties: { "1": "Minh", "4": "Minh", "6": "Lan Anh" },
+		properties: { "1": "Minh", "4": "Minh", "5": "Lan Anh" },
 		activeSteal: null,
 		qaHistory: [],
 		rankings: null,
@@ -203,13 +203,13 @@ describe("buildMatchHudView", () => {
 		expect(hud.players[0]).toMatchObject({
 			name: "Minh",
 			tile: 4,
-			tileName: "Cầu Cổ Lũy",
+			tileName: "Chùa Thiên Ấn",
 			houses: 2,
 			isHighDebt: false,
 			challengeStreak: 3,
 			stuckCard: {
 				tile: 4,
-				tileName: "Cầu Cổ Lũy",
+				tileName: "Chùa Thiên Ấn",
 				failedLabels: ["Dễ", "Vừa"],
 				remainingLabels: ["Khó"],
 			},
@@ -232,7 +232,7 @@ describe("buildMatchHudView", () => {
 		});
 		expect(hud.activeSteal).toMatchObject({
 			tile: 4,
-			tileName: "Cầu Cổ Lũy",
+			tileName: "Chùa Thiên Ấn",
 			difficultyLabel: "Vừa",
 			reward: 2,
 			originalPlayer: "Minh",
@@ -300,7 +300,7 @@ describe("buildMatchHudView", () => {
 				players: [
 					{
 						name: "Lan Anh",
-						tile: 6,
+						tile: 5,
 						cash: 15,
 						debt: 0,
 						bankrupt: false,
@@ -322,7 +322,7 @@ describe("buildMatchHudView", () => {
 					},
 				],
 				// Cả hai đều có 1 nhà: Lan Anh netWorth = 15 + 5 - 0 = 20; Minh netWorth = 13 + 10 - 2 = 21.
-				properties: { "1": "Lan Anh", "33": "Minh" },
+				properties: { "1": "Lan Anh", "34": "Minh" },
 			}),
 			BASE_TIME,
 		);
@@ -370,7 +370,7 @@ describe("buildMatchHudView", () => {
 					},
 					{
 						name: "Vy",
-						tile: 6,
+						tile: 5,
 						cash: 12,
 						debt: 2,
 						bankrupt: false,
@@ -391,7 +391,7 @@ describe("buildMatchHudView", () => {
 						stuckCard: null,
 					},
 				],
-				properties: { "4": "Minh", "6": "Vy", "1": "Hùng" },
+				properties: { "4": "Minh", "5": "Vy", "1": "Hùng" },
 			}),
 			BASE_TIME,
 		);

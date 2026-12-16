@@ -32,7 +32,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 					}),
 				},
 				{
-					// Bỏ trống tile để mặc định mua đúng ô Minh đang đứng (Ô 4 - Cầu Cổ Lũy, giá 6 tỏi)
+					// Bỏ trống tile để mặc định mua đúng ô Minh đang đứng (Ô 4 - Chùa Thiên Ấn, giá 6 tỏi)
 					stream: toolCallStream("c-buy-default", "trade_property", {
 						player: "Minh",
 						action: "buy",
@@ -65,7 +65,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 				action: "buy",
 				player: "Minh",
 				tile: 4,
-				tileName: "Cầu Cổ Lũy",
+				tileName: "Chùa Thiên Ấn",
 				amount: 6,
 				price: 6,
 				rent: 2,
@@ -122,9 +122,9 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 			{ tile: 1, price: 5, expectedResale: 3 },
 			{ tile: 4, price: 6, expectedResale: 4 },
 			{ tile: 12, price: 7, expectedResale: 5 },
-			{ tile: 18, price: 8, expectedResale: 5 },
+			{ tile: 19, price: 8, expectedResale: 5 },
 			{ tile: 26, price: 9, expectedResale: 6 },
-			{ tile: 33, price: 10, expectedResale: 6 },
+			{ tile: 34, price: 10, expectedResale: 6 },
 		];
 
 		const model = new MockLanguageModelV4({
@@ -199,19 +199,19 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 					}),
 				},
 				{
-					// Ô 33 giá 10 tỏi > 7 tỏi hiện có
+					// Ô 34 giá 10 tỏi > 7 tỏi hiện có
 					stream: toolCallStream("c-buy-poor", "trade_property", {
 						player: "Minh",
 						action: "buy",
-						tile: 33,
+						tile: 34,
 					}),
 				},
 				{
-					// Ô 5 là Ô Thử thách, không phải Đất câu hỏi
+					// Ô 2 là Ô Thử thách, không phải Đất câu hỏi
 					stream: toolCallStream("c-buy-nonprop", "trade_property", {
 						player: "Minh",
 						action: "buy",
-						tile: 5,
+						tile: 2,
 					}),
 				},
 				{
@@ -534,7 +534,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 					stream: toolCallStream("c-buy-vy", "trade_property", {
 						player: "Vy",
 						action: "buy",
-						tile: 6,
+						tile: 5,
 					}),
 				},
 				{
@@ -609,7 +609,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 		});
 
 		const conv = await backend.getConversation(id);
-		expect(conv?.match?.properties).toEqual({ "6": "Vy" });
+		expect(conv?.match?.properties).toEqual({ "5": "Vy" });
 		const minh = conv?.match?.players.find((p) => p.name === "Minh");
 		expect(minh?.bankrupt).toBe(true);
 		expect(minh?.inSchool).toBe(false);
@@ -618,9 +618,9 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 
 	it("end_match dừng đồng hồ, chốt trạng thái kết thúc và tính bảng xếp hạng theo số nhà nhiều nhất rồi mới đến tài sản ròng", async () => {
 		// Kịch bản 4 Người chơi kiểm tra toàn bộ tiêu chí xếp hạng:
-		// - An: 3 nhà (Ô 1 giá 5, Ô 2 giá 5, Ô 3 giá 5 → tổng giá mua 15), tiền 2, nợ 8 → tài sản ròng = 2 + 15 - 8 = 9 (Hạng 1 vì nhiều nhà nhất dù tài sản ròng thấp hơn Bình)
-		// - Bình: 2 nhà (Ô 33 giá 10, Ô 36 giá 10 → tổng giá mua 20), tiền 12, nợ 2 → tài sản ròng = 12 + 20 - 2 = 30 (Hạng 2)
-		// - Chi: 2 nhà (Ô 4 giá 6, Ô 6 giá 6 → tổng giá mua 12), tiền 10, nợ 0 → tài sản ròng = 10 + 12 - 0 = 22 (Hạng 3 vì hòa 2 nhà với Bình nhưng tài sản ròng 22 < 30)
+		// - An: 3 nhà (Ô 1 giá 5, Ô 3 giá 5, Ô 4 giá 6 → tổng giá mua 16), tiền 2, nợ 8 → tài sản ròng = 2 + 16 - 8 = 10 (Hạng 1 vì nhiều nhà nhất dù tài sản ròng thấp hơn Bình)
+		// - Bình: 2 nhà (Ô 34 giá 10, Ô 36 giá 10 → tổng giá mua 20), tiền 12, nợ 2 → tài sản ròng = 12 + 20 - 2 = 30 (Hạng 2)
+		// - Chi: 2 nhà (Ô 5 giá 6, Ô 7 giá 6 → tổng giá mua 12), tiền 10, nợ 0 → tài sản ròng = 10 + 12 - 0 = 22 (Hạng 3 vì hòa 2 nhà với Bình nhưng tài sản ròng 22 < 30)
 		// - Dũng: phá sản (0 nhà, tiền 3, nợ 10 → tài sản ròng -7) (Hạng 4 — luôn xếp sau người chưa phá sản)
 		let currentMs = Date.UTC(2026, 0, 1, 10, 0, 0);
 		const now = () => {
@@ -651,7 +651,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 					stream: toolCallStream("c-buy-after-end", "trade_property", {
 						player: "An",
 						action: "buy",
-						tile: 8,
+						tile: 9,
 					}),
 				},
 				{
@@ -717,12 +717,12 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 			}
 			match.properties = {
 				"1": "An",
-				"2": "An",
 				"3": "An",
-				"33": "Bình",
+				"4": "An",
+				"34": "Bình",
 				"36": "Bình",
-				"4": "Chi",
-				"6": "Chi",
+				"5": "Chi",
+				"7": "Chi",
 			};
 			match.activeSteal = {
 				tile: 4,
@@ -756,8 +756,8 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 						houses: 3,
 						cash: 2,
 						debt: 8,
-						propertyValue: 15,
-						netWorth: 9,
+						propertyValue: 16,
+						netWorth: 10,
 						bankrupt: false,
 					},
 					{
@@ -891,7 +891,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 		const startedAt = match?.timerStartedAt ?? 0;
 		if (match) {
 			// Minh: 1 nhà Ô 4 (giá 6), tiền 10, nợ 0 → tài sản ròng 16
-			// Vy:   1 nhà Ô 6 (giá 6), tiền 12, nợ 2 → tài sản ròng 16 (đồng hạng nhất với Minh!)
+			// Vy:   1 nhà Ô 5 (giá 6), tiền 12, nợ 2 → tài sản ròng 16 (đồng hạng nhất với Minh!)
 			// Hùng: sau khi mua Ô 1 (giá 5) còn tiền 5, nợ 0 → 1 nhà, tài sản ròng 10 (hạng 3, không phải hạng 2)
 			const vy = match.players.find((p) => p.name === "Vy");
 			if (vy) {
@@ -904,7 +904,7 @@ describe("mua bán nhà, vay trả nợ, phá sản tự động và kết thúc
 			}
 			match.properties = {
 				"4": "Minh",
-				"6": "Vy",
+				"5": "Vy",
 			};
 			await saveMatch(db, id, match, new Date(startedAt + 1000));
 		}
