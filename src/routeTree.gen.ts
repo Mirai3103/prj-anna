@@ -9,20 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
 import { Route as StageRouteImport } from './routes/_stage'
 import { Route as LiveRouteImport } from './routes/live'
+import { Route as StageIndexRouteImport } from './routes/_stage.index'
 import { Route as StageSettingsRouteImport } from './routes/_stage.settings'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiSpeakRouteImport } from './routes/api/speak'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as StageCConversationIdRouteImport } from './routes/_stage.c.$conversationId'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StageRoute = StageRouteImport.update({
   id: '/_stage',
   getParentRoute: () => rootRouteImport,
@@ -32,6 +28,11 @@ const LiveRoute = LiveRouteImport.update({
   path: '/live',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StageIndexRoute = StageIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StageRoute,
+} as any)
 const StageSettingsRoute = StageSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -40,6 +41,11 @@ const StageSettingsRoute = StageSettingsRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSpeakRoute = ApiSpeakRouteImport.update({
@@ -59,32 +65,35 @@ const StageCConversationIdRoute = StageCConversationIdRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof StageIndexRoute
   '/live': typeof LiveRoute
   '/settings': typeof StageSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/live': typeof LiveRoute
   '/settings': typeof StageSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/': typeof StageIndexRoute
   '/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/_stage': typeof StageRouteWithChildren
   '/live': typeof LiveRoute
   '/_stage/settings': typeof StageSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/_stage/': typeof StageIndexRoute
   '/_stage/c/$conversationId': typeof StageCConversationIdRoute
 }
 export interface FileRouteTypes {
@@ -94,48 +103,44 @@ export interface FileRouteTypes {
     | '/live'
     | '/settings'
     | '/api/chat'
+    | '/api/health'
     | '/api/speak'
     | '/api/transcribe'
     | '/c/$conversationId'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/live'
     | '/settings'
     | '/api/chat'
+    | '/api/health'
     | '/api/speak'
     | '/api/transcribe'
+    | '/'
     | '/c/$conversationId'
   id:
     | '__root__'
-    | '/'
     | '/_stage'
     | '/live'
     | '/_stage/settings'
     | '/api/chat'
+    | '/api/health'
     | '/api/speak'
     | '/api/transcribe'
+    | '/_stage/'
     | '/_stage/c/$conversationId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   StageRoute: typeof StageRouteWithChildren
   LiveRoute: typeof LiveRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ApiSpeakRoute: typeof ApiSpeakRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_stage': {
       id: '/_stage'
       path: ''
@@ -150,6 +155,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_stage/': {
+      id: '/_stage/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof StageIndexRouteImport
+      parentRoute: typeof StageRoute
+    }
     '/_stage/settings': {
       id: '/_stage/settings'
       path: '/settings'
@@ -162,6 +174,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/speak': {
@@ -190,21 +209,23 @@ declare module '@tanstack/react-router' {
 
 interface StageRouteChildren {
   StageSettingsRoute: typeof StageSettingsRoute
+  StageIndexRoute: typeof StageIndexRoute
   StageCConversationIdRoute: typeof StageCConversationIdRoute
 }
 
 const StageRouteChildren: StageRouteChildren = {
   StageSettingsRoute: StageSettingsRoute,
+  StageIndexRoute: StageIndexRoute,
   StageCConversationIdRoute: StageCConversationIdRoute,
 }
 
 const StageRouteWithChildren = StageRoute._addFileChildren(StageRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   StageRoute: StageRouteWithChildren,
   LiveRoute: LiveRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ApiSpeakRoute: ApiSpeakRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
 }

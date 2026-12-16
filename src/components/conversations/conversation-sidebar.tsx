@@ -1,10 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useMobileMenu } from "#/components/layout/mobile-menu";
 import { Button } from "#/components/ui/button";
 import { ChatIcon, PlusIcon, SidebarIcon } from "#/components/ui/icons";
 import { cx } from "#/lib/cx";
 import type { ConversationSummary } from "#/server/backend";
-import { createConversationFn } from "#/server/conversations.functions";
 
 /** Shown for a Conversation that has no title yet, before the player's first message. */
 export const UNTITLED = "Cuộc trò chuyện mới";
@@ -111,30 +111,19 @@ export function ConversationSidebar({
 	);
 }
 
-/** Creates an empty Conversation and opens it. */
+/** Opens a fresh draft chat at `/` without creating an empty row in SQLite yet. */
 function NewConversationButton() {
 	const navigate = useNavigate();
-	const [creating, setCreating] = useState(false);
-
-	async function create() {
-		setCreating(true);
-		try {
-			const { id } = await createConversationFn();
-			await navigate({
-				to: "/c/$conversationId",
-				params: { conversationId: id },
-			});
-		} finally {
-			setCreating(false);
-		}
-	}
+	const menu = useMobileMenu();
 
 	return (
 		<Button
 			variant="primary"
 			className="w-full"
-			disabled={creating}
-			onClick={create}
+			onClick={() => {
+				menu.setView(null);
+				void navigate({ to: "/" });
+			}}
 		>
 			<PlusIcon className="size-4" />
 			Cuộc trò chuyện mới

@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import {
 	type ConversationLanguage,
 	isConversationLanguage,
+	normalizeConversationLanguage,
 } from "#/lib/conversation-language";
 import { getBackend } from "./composition.server";
 
@@ -11,13 +12,15 @@ export const listConversationsFn = createServerFn({ method: "GET" }).handler(
 	() => getBackend().listConversations(),
 );
 
-/** Starts an empty Conversation. A thin RPC shell over the Backend. */
-export const createConversationFn = createServerFn({ method: "POST" }).handler(
-	async () => {
-		const conversation = await getBackend().createConversation();
-		return { id: conversation.id };
-	},
-);
+/** Starts an empty Conversation with its chosen language. A thin RPC shell over the Backend. */
+export const createConversationFn = createServerFn({ method: "POST" })
+	.validator((data?: { language?: ConversationLanguage }) => ({
+		language: normalizeConversationLanguage(data?.language),
+	}))
+	.handler(async ({ data }) => {
+		const conversation = await getBackend().createConversation(data.language);
+		return { id: conversation.id, language: conversation.language };
+	});
 
 /** Sets a Conversation's locked language before its first message. */
 export const setConversationLanguageFn = createServerFn({ method: "POST" })

@@ -34,17 +34,24 @@ import { LanguageBadge, LanguagePicker } from "#/components/ui/language-picker";
 import type { ConversationLanguage } from "#/lib/conversation-language";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage } from "#/server/anna-tools";
+import { consumePendingFirstMessage } from "./pending-first-message";
 import { type PushToTalk, usePushToTalk } from "./push-to-talk";
 import { blocksOf, ToolSummaryCard } from "./tool-cards";
 
 interface ChatPanelProps {
-	conversationId: string;
+	/** `null` on `/` while drafting before the first message creates a Conversation row. */
+	conversationId: string | null;
 	/** Ngôn ngữ đã lưu cho Cuộc trò chuyện; chỉ đổi được trước khi gửi tin nhắn đầu tiên. */
 	initialLanguage: ConversationLanguage;
 	/** Messages already saved in the Conversation, shown before anything new. */
 	initialMessages: AnnaUIMessage[];
-	/** Lưu lựa chọn ngôn ngữ trước tin nhắn đầu tiên lên server. */
-	onLanguageChange: (language: ConversationLanguage) => Promise<void>;
+	/** Lưu lựa chọn ngôn ngữ trước tin nhắn đầu tiên lên server (khi Cuộc trò chuyện đã tồn tại). */
+	onLanguageChange?: (language: ConversationLanguage) => Promise<void>;
+	/** Khởi tạo Cuộc trò chuyện với ngôn ngữ đã chọn khi người chơi gửi tin đầu tiên ở màn nháp `/`. */
+	onStartConversation?: (
+		text: string,
+		language: ConversationLanguage,
+	) => Promise<void>;
 	/**
 	 * Called when the saved Conversation has changed: once the reply starts (the player's message,
 	 * and with it the title, is saved by then) and once the turn ends.
@@ -66,6 +73,7 @@ export function ChatPanel({
 	initialLanguage,
 	initialMessages,
 	onLanguageChange,
+	onStartConversation,
 	onConversationChange,
 	className,
 }: ChatPanelProps) {
@@ -73,8 +81,11 @@ export function ChatPanel({
 	const [language, setLanguage] =
 		useState<ConversationLanguage>(initialLanguage);
 	const [savingLanguage, setSavingLanguage] = useState(false);
+	const [startingConversation, setStartingConversation] = useState(false);
+	const [startError, setStartError] = useState<string | null>(null);
 	const [languageError, setLanguageError] = useState<string | null>(null);
 	const pendingLanguageRef = useRef<Promise<void> | null>(null);
+	const sentPendingFirstRef = useRef(false);
 	// Keep the initial snapshot stable across route invalidations (e.g. Match HUD refreshes).
 	const [startingMessages] = useState(() => initialMessages);
 	const voice = useAnnaVoice();
@@ -83,7 +94,7 @@ export function ChatPanel({
 	const menu = useMobileMenu();
 	const showMessages = menu.view === "chat";
 	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
-		id: conversationId,
+		id: conversationId ?? "draft",
 		messages: startingMessages,
 		transport: new DefaultChatTransport({
 			api: "/api/chat",
@@ -100,6 +111,16 @@ export function ChatPanel({
 		},
 	});
 
+	// Dispatch the first message handed off from the draft `/` route right after mount.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: fire once per newly created conversationId.
+	useEffect(() => {
+		if (!conversationId || sentPendingFirstRef.current) return;
+		const first = consumePendingFirstMessage(conversationId);
+		if (!first) return;
+		sentPendingFirstRef.current = true;
+		void sendMessage({ text: first });
+	}, [conversationId]);
+
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reads each new snapshot of the reply.
 	useEffect(() => {
 		const reply = messages.at(-1);
@@ -114,7 +135,7 @@ export function ChatPanel({
 	}, [status]);
 
 	useEffect(() => {
-		if (!reportStageQuestion) return;
+		if (!reportStageQuestion || !conversationId) return;
 		reportStageQuestion({
 			conversationId,
 			illustration: extractStreamingQuestionIllustration(messages),
@@ -122,8 +143,10 @@ export function ChatPanel({
 		return () => reportStageQuestion(null);
 	}, [conversationId, messages, reportStageQuestion]);
 
-	const isReplying = status === "submitted" || status === "streaming";
-	const isLanguageLocked = messages.length > 0 || isReplying;
+	const isReplying =
+		startingConversation || status === "submitted" || status === "streaming";
+	const isLanguageLocked =
+		startingConversation || messages.length > 0 || isReplying;
 	const canSend = !isReplying && !savingLanguage && input.trim() !== "";
 
 	useEffect(() => {
@@ -132,6 +155,11 @@ export function ChatPanel({
 
 	function handleSelectLanguage(next: ConversationLanguage) {
 		if (isLanguageLocked || savingLanguage || next === language) return;
+		if (!onLanguageChange) {
+			setLanguage(next);
+			setLanguageError(null);
+			return;
+		}
 		const previous = language;
 		setLanguage(next);
 		setLanguageError(null);
@@ -150,6 +178,22 @@ export function ChatPanel({
 		pendingLanguageRef.current = save;
 	}
 
+	async function dispatchMessage(text: string, restoreOnFailure = false) {
+		if (conversationId === null && onStartConversation) {
+			setStartingConversation(true);
+			setStartError(null);
+			try {
+				await onStartConversation(text, language);
+			} catch {
+				setStartingConversation(false);
+				setStartError("Không bắt đầu được cuộc trò chuyện lúc này.");
+				if (restoreOnFailure) setInput(text);
+			}
+			return;
+		}
+		sendMessage({ text });
+	}
+
 	/** What the player said by push-to-talk, waiting for Lan to finish the reply in progress. */
 	const [spoken, setSpoken] = useState<string | null>(null);
 	const talk = usePushToTalk({
@@ -163,8 +207,9 @@ export function ChatPanel({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: sends once the reply in progress is done.
 	useEffect(() => {
 		if (spoken === null || isReplying || savingLanguage) return;
-		sendMessage({ text: spoken });
+		const nextText = spoken;
 		setSpoken(null);
+		void dispatchMessage(nextText);
 	}, [spoken, isReplying, savingLanguage]);
 
 	/** Asks for the failed reply again. Whatever Lan was still saying stops first. */
@@ -175,8 +220,9 @@ export function ChatPanel({
 
 	function send() {
 		if (!canSend) return;
-		sendMessage({ text: input.trim() });
+		const text = input.trim();
 		setInput("");
+		void dispatchMessage(text, true);
 	}
 
 	const composerProps = {
@@ -262,27 +308,29 @@ export function ChatPanel({
 					!showMessages && "max-md:hidden",
 				)}
 			>
-				{visibleMessages.length === 0 && status === "ready" && (
-					<div className="m-auto flex flex-col items-center gap-2.5 px-4 text-center">
-						<LanguagePicker
-							value={language}
-							onChange={handleSelectLanguage}
-							disabled={isLanguageLocked || savingLanguage}
-						/>
-						<p className="text-xs text-neutral-500">
-							Chọn ngôn ngữ trước tin nhắn đầu tiên (cố định suốt cuộc trò
-							chuyện).
-						</p>
-						{languageError && (
-							<p role="alert" className="text-xs text-complementary-700">
-								{languageError}
+				{visibleMessages.length === 0 &&
+					status === "ready" &&
+					!startingConversation && (
+						<div className="m-auto flex flex-col items-center gap-2.5 px-4 text-center">
+							<LanguagePicker
+								value={language}
+								onChange={handleSelectLanguage}
+								disabled={isLanguageLocked || savingLanguage}
+							/>
+							<p className="text-xs text-neutral-500">
+								Chọn ngôn ngữ trước tin nhắn đầu tiên (cố định suốt cuộc trò
+								chuyện).
 							</p>
-						)}
-						<p className="text-sm text-primary-700/80">
-							Chào Lan một tiếng để bắt đầu nhé.
-						</p>
-					</div>
-				)}
+							{(languageError || startError) && (
+								<p role="alert" className="text-xs text-complementary-700">
+									{languageError ?? startError}
+								</p>
+							)}
+							<p className="text-sm text-primary-700/80">
+								Chào Lan một tiếng để bắt đầu nhé.
+							</p>
+						</div>
+					)}
 
 				{visibleMessages.map(({ message, blocks }) => {
 					const failed = message.id === failedReplyId;
@@ -298,7 +346,7 @@ export function ChatPanel({
 					});
 				})}
 
-				{status === "submitted" && (
+				{(startingConversation || status === "submitted") && (
 					<MessageBubble from="assistant">
 						<span className="animate-pulse text-neutral-500">
 							Lan đang nghĩ…
@@ -361,9 +409,9 @@ export function ChatPanel({
 						onChange={handleSelectLanguage}
 						disabled={savingLanguage}
 					/>
-					{languageError && (
+					{(languageError || startError) && (
 						<p role="alert" className="text-xs text-complementary-700">
-							{languageError}
+							{languageError ?? startError}
 						</p>
 					)}
 				</div>
