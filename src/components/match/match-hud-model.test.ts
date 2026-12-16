@@ -321,8 +321,8 @@ describe("buildMatchHudView", () => {
 						stuckCard: null,
 					},
 				],
-				// Cả hai đều có 1 nhà: Lan Anh netWorth = 15 + 5 - 0 = 20; Minh netWorth = 13 + 10 - 2 = 21.
-				properties: { "1": "Lan Anh", "34": "Minh" },
+				// Cả hai đều có 1 nhà: Lan Anh (Ô 9 giá 5) netWorth = 15 + 5 - 0 = 20; Minh (Ô 1 giá 10) netWorth = 13 + 10 - 2 = 21.
+				properties: { "9": "Lan Anh", "1": "Minh" },
 			}),
 			BASE_TIME,
 		);
@@ -391,7 +391,7 @@ describe("buildMatchHudView", () => {
 						stuckCard: null,
 					},
 				],
-				properties: { "4": "Minh", "5": "Vy", "1": "Hùng" },
+				properties: { "4": "Minh", "7": "Vy", "9": "Hùng" },
 			}),
 			BASE_TIME,
 		);

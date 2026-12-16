@@ -62,9 +62,9 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					index: 5,
 					kind: "property",
 					name: "Tỏi cô đơn Lý Sơn",
-					price: 6,
-					rent: 2,
-					resale: 4,
+					price: 10,
+					rent: 5,
+					resale: 6,
 				},
 				startPayout: null,
 				rentPayment: null,
@@ -202,7 +202,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				{
 					stream: toolCallStream("c-rent-short", "record_move_and_tile", {
 						player: "Minh",
-						targetTile: 34,
+						targetTile: 20,
 					}),
 				},
 				{ stream: textStream("Minh cần xoay thêm tiền để trả thuê nhé!") },
@@ -215,8 +215,8 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 
 		const seeded = await loadMatch(db, id);
 		if (seeded) {
-			// Tile 4 (price 6 → rent 2), Tile 34 (price 10 → rent 5) owned by Vy.
-			seeded.properties = { "4": "Vy", "34": "Vy" };
+			// Tile 4 (price 7 → rent 2), Tile 20 (price 10 → rent 5) owned by Vy.
+			seeded.properties = { "4": "Vy", "20": "Vy" };
 			await saveMatch(db, id, seeded, new Date(Date.UTC(2026, 0, 1, 0, 1, 0)));
 		}
 
@@ -238,11 +238,11 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			},
 		});
 
-		// Second move: Minh has 2 tỏi, Tile 34 rent is 5 → insufficient cash, shortfall 3, NO auto-debt!
+		// Second move: Minh has 2 tỏi, Tile 20 rent is 5 → insufficient cash, shortfall 3, NO auto-debt!
 		expect(findToolOutput(chunks, "c-rent-short")).toMatchObject({
 			output: {
 				ok: true,
-				toTile: 34,
+				toTile: 20,
 				rentPayment: {
 					owner: "Vy",
 					amount: 5,
@@ -258,7 +258,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 
 		const loaded = await backend.getConversation(id);
 		expect(loaded?.match?.players).toMatchObject([
-			{ name: "Minh", tile: 34, cash: 2, debt: 0 },
+			{ name: "Minh", tile: 20, cash: 2, debt: 0 },
 			{ name: "Vy", tile: 0, cash: 6, debt: 0 },
 		]);
 	});
@@ -442,11 +442,11 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				{
 					stream: toolCallStream("c-start", "start_match", {
 						players: ["Minh", "Vy"],
-						startingCash: 3,
+						startingCash: 4,
 					}),
 				},
 				{
-					// Combined move (0 -> 4) + catalog-matched Hard question (+3 tỏi -> 6 tỏi, just enough for Tile 4 price 6).
+					// Combined move (0 -> 4) + catalog-matched Hard question (+3 tỏi -> 7 tỏi, just enough for Tile 4 price 7).
 					stream: toolCallStream("c-qa-catalog", "record_question_result", {
 						player: "Minh",
 						tile: 4,
@@ -458,10 +458,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Free-form physical card NOT in catalog on Tile 34 (price 10), Easy (+1 tỏi -> 7 tỏi, shortfall 3 to buy).
+					// Free-form physical card NOT in catalog on Tile 20 (price 10), Easy (+1 tỏi -> 8 tỏi, shortfall 2 to buy).
 					stream: toolCallStream("c-qa-freeform", "record_question_result", {
 						player: "Minh",
-						tile: 34,
+						tile: 20,
 						difficulty: "easy",
 						question: "Thẻ giấy tự do: Gốm Mỹ Thiện nổi tiếng ở huyện nào?",
 						playerAnswer: "Bình Sơn",
@@ -471,10 +471,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Combined move passing Tile 0 (34 -> 3, +1 tỏi from Vy) + Medium (+2 tỏi -> 10 tỏi) on Tile 3 (price 5).
+					// Combined move passing Tile 0 (20 -> 9, +1 tỏi from Vy) + Medium (+2 tỏi -> 11 tỏi) on Tile 9 (price 5).
 					stream: toolCallStream("c-qa-wrap", "record_question_result", {
 						player: "Minh",
-						tile: 3,
+						tile: 9,
 						difficulty: "medium",
 						question:
 							"Thẻ giấy: Thành cổ Quảng Ngãi được xây dựng từ triều đại nào?",
@@ -493,7 +493,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		const chunks = await readAll(
 			await backend.sendMessage(id, {
 				id: "u1",
-				text: "Minh đi ô 4, ô 34 rồi vòng qua ô 3 trả lời câu hỏi",
+				text: "Minh đi ô 4, ô 20 rồi vòng qua ô 9 trả lời câu hỏi",
 			}),
 		);
 
@@ -517,7 +517,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				},
 				purchaseOption: {
 					tile: 4,
-					price: 6,
+					price: 7,
 					unowned: true,
 					affordable: true,
 					shortfall: 0,
@@ -530,17 +530,17 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-qa-freeform")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 34,
+				tile: 20,
 				difficulty: "easy",
 				correct: true,
 				reward: 1,
 				catalogMatch: null,
 				purchaseOption: {
-					tile: 34,
+					tile: 20,
 					price: 10,
 					unowned: true,
 					affordable: false,
-					shortfall: 3,
+					shortfall: 2,
 				},
 			},
 		});
@@ -548,18 +548,18 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-qa-wrap")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 3,
+				tile: 9,
 				difficulty: "medium",
 				correct: true,
 				reward: 2,
 				move: {
-					fromTile: 34,
-					toTile: 3,
+					fromTile: 20,
+					toTile: 9,
 					passedStart: true,
 					startPayout: { totalCollected: 1 },
 				},
 				purchaseOption: {
-					tile: 3,
+					tile: 9,
 					price: 5,
 					unowned: true,
 					affordable: true,
@@ -569,10 +569,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		});
 
 		const loaded = await backend.getConversation(id);
-		// Cash: 3 + 3 (hard) + 1 (easy) + 1 (Tile 0) + 2 (medium) = 10; Vy: 3 - 1 = 2.
+		// Cash: 4 + 3 (hard) + 1 (easy) + 1 (Tile 0) + 2 (medium) = 11; Vy: 4 - 1 = 3.
 		expect(loaded?.match?.players).toMatchObject([
-			{ name: "Minh", tile: 3, cash: 10, stuckCard: null },
-			{ name: "Vy", tile: 0, cash: 2 },
+			{ name: "Minh", tile: 9, cash: 11, stuckCard: null },
+			{ name: "Vy", tile: 0, cash: 3 },
 		]);
 		expect(loaded?.match?.qaHistory).toHaveLength(3);
 		expect(loaded?.match?.qaHistory[0]).toMatchObject({
@@ -586,7 +586,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(loaded?.match?.qaHistory[0]?.explanation).toContain("Sắc tứ");
 		expect(loaded?.match?.qaHistory[1]).toMatchObject({
 			player: "Minh",
-			tile: 34,
+			tile: 20,
 			difficulty: "easy",
 			playerAnswer: "Bình Sơn",
 			correct: true,
@@ -859,10 +859,10 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					// Combined move (2 -> 5 owned by Vy, rent 2) + Easy question (+1 tỏi) on Tile 5 ("Tỏi cô đơn Lý Sơn"): net -1 tỏi.
+					// Combined move (2 -> 4 owned by Vy, rent 2) + Easy question (+1 tỏi) on Tile 4 ("Chùa Thiên Ấn"): net -1 tỏi.
 					stream: toolCallStream("c-move-rent-qa", "record_question_result", {
 						player: "Minh",
-						tile: 5,
+						tile: 4,
 						difficulty: "easy",
 						question:
 							"Vụ thảm sát Sơn Mỹ xảy ra tại xã nào của tỉnh Quảng Ngãi?",
@@ -896,7 +896,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			seeded.players[1].cash = 0;
 			seeded.players[1].debt = 8;
 			seeded.players[2].bankrupt = true;
-			seeded.properties = { "5": "Vy" };
+			seeded.properties = { "4": "Vy" };
 			await saveMatch(db, id, seeded, new Date(Date.UTC(2026, 0, 1, 0, 1, 0)));
 		}
 
@@ -928,11 +928,11 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(findToolOutput(chunks, "c-move-rent-qa")).toMatchObject({
 			output: {
 				ok: true,
-				tile: 5,
+				tile: 4,
 				reward: 1,
 				move: {
 					fromTile: 2,
-					toTile: 5,
+					toTile: 4,
 					rentPayment: {
 						owner: "Vy",
 						amount: 2,
@@ -942,7 +942,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				},
 				catalogMatch: { id: "dt-son-my-easy" },
 				purchaseOption: {
-					tile: 5,
+					tile: 4,
 					unowned: false,
 					owner: "Vy",
 					affordable: false,
@@ -959,7 +959,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		const loaded = await backend.getConversation(id);
 		// Minh: 5 + 1 (Tile 0) - 2 (rent) + 1 (easy) = 5; Vy: 0 + 2 (rent) = 2, debt = 9 (still active!).
 		expect(loaded?.match?.players).toMatchObject([
-			{ name: "Minh", tile: 5, cash: 5, debt: 0, bankrupt: false },
+			{ name: "Minh", tile: 4, cash: 5, debt: 0, bankrupt: false },
 			{ name: "Vy", tile: 0, cash: 2, debt: 9, bankrupt: false },
 			{ name: "Hùng", bankrupt: true },
 		]);

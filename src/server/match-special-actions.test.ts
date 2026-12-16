@@ -637,7 +637,7 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 					toTile: 12,
 					rentPayment: {
 						owner: "Vy",
-						amount: 2,
+						amount: 1,
 						paid: true,
 						shortfall: 0,
 					},
@@ -664,10 +664,10 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 		const finalConv = await backend.getConversation(id);
 		expect(finalConv?.match?.players[0]?.inSchool).toBe(false);
 		expect(finalConv?.match?.players[0]?.tile).toBe(12);
-		expect(finalConv?.match?.players[0]?.cash).toBe(8);
+		expect(finalConv?.match?.players[0]?.cash).toBe(9);
 		expect(finalConv?.match?.players[1]?.inSchool).toBe(false);
 		expect(finalConv?.match?.players[1]?.tile).toBe(22);
-		expect(finalConv?.match?.players[1]?.cash).toBe(12);
+		expect(finalConv?.match?.players[1]?.cash).toBe(11);
 	});
 
 	it("adjust_game_state chỉnh tay vị trí, tiền, nợ, Trường học, chuỗi thử thách, thẻ Hỗ trợ, chủ nhà và lịch sử hỏi–đáp kèm snapshot mới nhất", async () => {
@@ -895,7 +895,7 @@ describe("Ô Thử thách, thẻ Trợ năng, ra Trường học và chỉnh tay
 				snapshot: {
 					ownedHouseCount: 0,
 					players: [
-						{ name: "Minh", cash: 5, debt: 10, bankrupt: true, houses: 0 },
+						{ name: "Minh", cash: 0, debt: 10, bankrupt: true, houses: 0 },
 						{ name: "Vy", cash: 10, debt: 0, bankrupt: false, houses: 0 },
 					],
 				},

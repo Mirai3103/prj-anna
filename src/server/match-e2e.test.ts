@@ -247,19 +247,19 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				},
 
 				// Lượt 8 (7 tool calls + 1 text = đúng 8 bước MAX_STEPS_PER_TURN):
-				// Hùng mua/bán nhà, vay 9 tỏi mua Ô 39 & Ô 12 (về 0 tiền mặt, nợ 9); Lan Anh vay rồi trả nợ 2 tỏi
+				// Hùng mua/bán nhà Ô 9 (5→3), vay 9 tỏi mua Ô 39 (9) & Ô 24 (8) (về 0 tiền mặt, nợ 9); Lan Anh vay rồi trả nợ 2 tỏi
 				{
 					stream: toolCallStream("t8-buy-1", "trade_property", {
 						player: "Hùng",
 						action: "buy",
-						tile: 1,
+						tile: 9,
 					}),
 				},
 				{
 					stream: toolCallStream("t8-sell-1", "trade_property", {
 						player: "Hùng",
 						action: "sell",
-						tile: 1,
+						tile: 9,
 					}),
 				},
 				{
@@ -280,7 +280,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 					stream: toolCallStream("t8-buy-12", "trade_property", {
 						player: "Hùng",
 						action: "buy",
-						tile: 12,
+						tile: 24,
 					}),
 				},
 				{
@@ -446,7 +446,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 							paidCash: 0,
 							addedDebt: 1,
 							bankrupted: true,
-							returnedTiles: [12, 39],
+							returnedTiles: [24, 39],
 						},
 					],
 				},
@@ -501,7 +501,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 			{
 				name: "Minh",
 				tile: 2,
-				cash: 13,
+				cash: 12,
 				debt: 0,
 				bankrupt: false,
 				inSchool: false,
@@ -552,8 +552,8 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				rank: 1,
 				name: "Minh",
 				houses: 1,
-				cash: 13,
-				propertyValue: 6,
+				cash: 12,
+				propertyValue: 7,
 				debt: 0,
 				netWorth: 19,
 				bankrupt: false,
