@@ -129,7 +129,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 					),
 				},
 
-				// Lượt 4: Lan Anh sai tiếp 2 mức còn lại (Vừa + Dễ) → tự động vào Trường học (Ô 10)
+				// Lượt 4: Lan Anh sai tiếp câu thứ 2 (mức Vừa) → tự động vào Trường học (Ô 10)
 				{
 					stream: toolCallStream("t4-med", "record_question_result", {
 						player: "Lan Anh",
@@ -140,17 +140,8 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 					}),
 				},
 				{
-					stream: toolCallStream("t4-easy", "record_question_result", {
-						player: "Lan Anh",
-						difficulty: "easy",
-						question: "Câu hỏi mức dễ tại Cầu Cổ Lũy",
-						playerAnswer: "Vẫn chưa đúng",
-						correct: false,
-					}),
-				},
-				{
 					stream: textStream(
-						"Trời ơi mức cuối cùng cũng trật luôn rồi! Mời Lan Anh xách cặp vào thẳng ô Trường học ngồi bổ túc kiến thức nhé. Tới lượt của Hùng đi tiếp nào!",
+						"Trời ơi câu thứ hai cũng trật luôn rồi! Mời Lan Anh xách cặp vào thẳng ô Trường học ngồi bổ túc kiến thức nhé. Tới lượt của Hùng đi tiếp nào!",
 					),
 				},
 
@@ -382,7 +373,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 		await readAll(
 			await backend.sendMessage(conversation.id, {
 				id: "u4",
-				text: "Lan Anh thử tiếp mức vừa rồi mức dễ trên thẻ đó mà vẫn sai cả hai.",
+				text: "Lan Anh thử tiếp mức vừa trên thẻ đó mà vẫn sai.",
 			}),
 		);
 
@@ -541,7 +532,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				stuckCard: null,
 			},
 		]);
-		expect(match?.qaHistory).toHaveLength(5);
+		expect(match?.qaHistory).toHaveLength(4);
 		expect(match?.qaHistory[0]).toMatchObject({
 			player: "Minh",
 			tile: 4,
@@ -549,7 +540,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 			correct: true,
 			stealer: null,
 		});
-		expect(match?.qaHistory[4]).toMatchObject({
+		expect(match?.qaHistory[3]).toMatchObject({
 			player: "Hùng",
 			tile: 1,
 			difficulty: "easy",
@@ -590,7 +581,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 		]);
 
 		// 2. Kiểm chứng bất biến tuyệt đối tiền tố prompt-caching (ADR-0005) qua toàn bộ 41 lượt gọi LLM
-		expect(model.doStreamCalls).toHaveLength(41);
+		expect(model.doStreamCalls).toHaveLength(40);
 		assertPromptCachingInvariance(model);
 
 		// 3. Kiểm chứng mọi tin nhắn của Quản trò đều sinh thẻ tóm tắt tool hợp lệ và TTS chỉ đọc phần lời thoại
@@ -620,7 +611,7 @@ describe("kiểm chứng toàn Ván chơi nhiều lượt qua seam Backend (E2E 
 				/start_match|record_|trade_|manage_|end_match|snapshot/,
 			);
 		}
-		expect(totalToolCards).toBe(31);
+		expect(totalToolCards).toBe(30);
 	});
 
 	it("hỗ trợ đổ xúc xắc, cảnh báo mềm khi đang ở Trường học, 3 cách ra Trường học và giữ Cuộc trò chuyện thường hoàn toàn độc lập", async () => {

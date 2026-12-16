@@ -198,7 +198,7 @@ export function createAnnaTools({
 
 		record_question_result: tool({
 			description:
-				"CHỈ gọi sau khi Người chơi đã thực sự đưa ra câu trả lời (hoặc nói bỏ cuộc/chịu thua). Tuyệt đối KHÔNG gọi tool này nếu Người chơi chỉ mới di chuyển và chọn độ khó mà chưa trả lời (khi đó hãy gọi record_move_and_tile rồi draw_question). Hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê nếu Người điều phối tường thuật cả bước đi lẫn đáp án; đối chiếu bộ mẫu nếu khớp hoặc lưu câu hỏi thẻ giấy tự do, thưởng 1/2/3 tỏi nếu đúng, hoặc mở quyền cướp và phạt vào Trường học (Ô 10) nếu sai đủ 3 mức.",
+				"CHỈ gọi sau khi Người chơi đã thực sự đưa ra câu trả lời (hoặc nói bỏ cuộc/chịu thua). Tuyệt đối KHÔNG gọi tool này nếu Người chơi chỉ mới di chuyển và chọn độ khó mà chưa trả lời (khi đó hãy gọi record_move_and_tile rồi draw_question). Hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê nếu Người điều phối tường thuật cả bước đi lẫn đáp án; đối chiếu bộ mẫu nếu khớp hoặc lưu câu hỏi thẻ giấy tự do, thưởng 1/2/3 tỏi nếu đúng, hoặc mở quyền cướp và phạt vào Trường học (Ô 10) nếu sai đủ 2 câu.",
 			inputSchema: jsonSchema<RecordQuestionResultInput>({
 				type: "object",
 				properties: {

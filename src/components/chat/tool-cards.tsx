@@ -214,7 +214,7 @@ export function toolCardOfPart(
 							);
 						}
 					} else if (output.sentToSchool) {
-						details.push("Sai đủ 3 mức → vào Trường học (Ô 10)");
+						details.push("Sai đủ 2 câu → vào Trường học (Ô 10)");
 					} else {
 						details.push("Mở quyền cướp câu hỏi");
 					}

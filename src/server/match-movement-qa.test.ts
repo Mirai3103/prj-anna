@@ -595,7 +595,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		});
 	});
 
-	it("trả lời sai mở quyền cướp câu hỏi, ghi nhận mức đã thử trên thẻ kẹt và tự động phạt vào Trường học (Ô 10) sau 3 mức sai mà không thu tiền Ô 0", async () => {
+	it("trả lời sai mở quyền cướp câu hỏi, ghi nhận mức đã thử trên thẻ kẹt và tự động phạt vào Trường học (Ô 10) sau 2 câu sai mà không thu tiền Ô 0", async () => {
 		const model = new MockLanguageModelV4({
 			doStream: [
 				{
@@ -632,18 +632,8 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					}),
 				},
 				{
-					stream: toolCallStream("c-miss-3", "record_question_result", {
-						player: "Minh",
-						difficulty: "hard",
-						question: "Câu khó ô 18?",
-						playerAnswer: "Chịu thua",
-						correct: false,
-						explanation: "Giải thích câu khó.",
-					}),
-				},
-				{
 					stream: textStream(
-						"Minh sai đủ ba mức rồi, vào Trường học Ô 10 nhé!",
+						"Minh sai đủ hai câu rồi, vào Trường học Ô 10 nhé!",
 					),
 				},
 			],
@@ -654,7 +644,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		const chunks = await readAll(
 			await backend.sendMessage(id, {
 				id: "u1",
-				text: "Minh đến ô 18 và sai cả ba mức",
+				text: "Minh đến ô 18 và sai hai câu",
 			}),
 		);
 
@@ -674,16 +664,6 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				ok: true,
 				correct: false,
 				move: null,
-				stealOpened: true,
-				sentToSchool: false,
-				remainingDifficulties: ["hard"],
-			},
-		});
-
-		expect(findToolOutput(chunks, "c-miss-3")).toMatchObject({
-			output: {
-				ok: true,
-				correct: false,
 				stealOpened: true,
 				sentToSchool: true,
 				remainingDifficulties: [],
@@ -707,17 +687,17 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 				inSchool: false,
 			},
 		]);
-		// Steal window remains open for the 3rd missed Hard question.
+		// Steal window remains open for the 2nd missed Medium question.
 		expect(loaded?.match?.activeSteal).toEqual({
 			tile: 18,
-			difficulty: "hard",
-			question: "Câu khó ô 18?",
+			difficulty: "medium",
+			question: "Câu vừa ô 18?",
 			originalPlayer: "Minh",
-			reward: 3,
+			reward: 2,
 			status: "open",
 			stealer: null,
 		});
-		expect(loaded?.match?.qaHistory).toHaveLength(3);
+		expect(loaded?.match?.qaHistory).toHaveLength(2);
 	});
 
 	it("resolve_steal cộng đúng thưởng cho người cướp, ghi vào lịch sử hỏi–đáp, giải phóng khỏi Trường học và giữ nguyên thẻ kẹt của người trả lời sai", async () => {

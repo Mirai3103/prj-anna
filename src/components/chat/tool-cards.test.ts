@@ -615,7 +615,7 @@ describe("ánh xạ thẻ tóm tắt tool trong khung trò chuyện", () => {
 				card: {
 					icon: "❌",
 					label: "Minh trả lời sai (Khó)",
-					detail: "Ô 18 (Biển Khe Hai) · Sai đủ 3 mức → vào Trường học (Ô 10)",
+					detail: "Ô 18 (Biển Khe Hai) · Sai đủ 2 câu → vào Trường học (Ô 10)",
 					pending: false,
 					tone: "warning",
 				},

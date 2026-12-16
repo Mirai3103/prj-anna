@@ -9,6 +9,7 @@ import {
 	getTile,
 	isQuestionThemeMatch,
 	MAX_PLAYERS,
+	MAX_WRONG_ANSWERS_BEFORE_SCHOOL,
 	MIN_PLAYERS,
 	QUESTION_REWARDS,
 	SCHOOL_TILE,
@@ -543,7 +544,7 @@ function nextQaEntryId(history: readonly QAEntry[]): string {
 /**
  * Ghi nhận kết quả một lượt hỏi–đáp (hỗ trợ gộp luôn bước di chuyển đến ô trong cùng lời gọi).
  * Đối chiếu bộ câu hỏi mẫu nếu khớp hoặc chấp nhận câu hỏi thẻ giấy tự do, lưu lịch sử hỏi–đáp,
- * thưởng 1/2/3 tỏi khi đúng, hoặc mở quyền cướp + phạt vào Ô 10 sau 3 mức sai.
+ * thưởng 1/2/3 tỏi khi đúng, hoặc mở quyền cướp + phạt vào Ô 10 sau 2 câu sai.
  */
 export async function recordQuestionResult(
 	db: Db,
@@ -722,10 +723,10 @@ export async function recordQuestionResult(
 			stealer: null,
 		};
 
-		const failedAllThree = ALL_DIFFICULTIES.every((diff) =>
-			player.stuckCard?.failedDifficulties.includes(diff),
-		);
-		if (failedAllThree) {
+		const reachedSchoolThreshold =
+			(player.stuckCard?.failedDifficulties.length ?? 0) >=
+			MAX_WRONG_ANSWERS_BEFORE_SCHOOL;
+		if (reachedSchoolThreshold) {
 			sentToSchool = true;
 			// Phạt vào thẳng Ô 10 (Trường học), tuyệt đối không tính đi qua Ô 0.
 			player.tile = SCHOOL_TILE;
