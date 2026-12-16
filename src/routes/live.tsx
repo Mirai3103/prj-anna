@@ -10,6 +10,7 @@ import {
 import { useLiveTalk } from "#/components/live/use-live-talk";
 import { MatchHud } from "#/components/match/match-hud";
 import { Stage } from "#/components/stage/stage";
+import { resolveMatchQuestionIllustration } from "#/components/stage/stage-question";
 import { Button } from "#/components/ui/button";
 import {
 	ArrowLeftIcon,
@@ -65,12 +66,16 @@ function LivePage() {
 		setMobileView(null);
 	}
 
+	const questionIllustration = resolveMatchQuestionIllustration(talk.match);
+
 	return (
 		<main className="relative h-dvh w-full overflow-hidden">
 			<Stage
 				character={anna}
 				voice={talk.voice}
 				speakingText={talk.speakingText}
+				questionIllustration={questionIllustration}
+				hasDesktopHeader
 				className="absolute inset-0"
 			/>
 

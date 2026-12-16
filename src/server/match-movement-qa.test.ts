@@ -1107,4 +1107,46 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			output: { ok: false },
 		});
 	});
+
+	it("record_question_result từ chối ghi nhận khi playerAnswer rỗng để tránh chấm sai oan khi Người chơi chưa trả lời", async () => {
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{
+					stream: toolCallStream("c-start", "start_match", {
+						players: ["Minh", "Vy"],
+					}),
+				},
+				{
+					stream: toolCallStream("c-empty-answer", "record_question_result", {
+						player: "Minh",
+						tile: 4,
+						difficulty: "medium",
+						question:
+							"Lực lượng quân đội nước nào đã gây ra vụ thảm sát Sơn Mỹ?",
+						playerAnswer: "   ",
+						correct: false,
+					}),
+				},
+				{ stream: textStream("Mình đọc câu hỏi để Minh trả lời nhé!") },
+			],
+		});
+		const { backend } = setupBackend(model);
+		const { id } = await backend.createConversation();
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, {
+				id: "u1",
+				text: "Minh đi 4 ô, chọn câu vừa",
+			}),
+		);
+
+		expect(findToolOutput(chunks, "c-empty-answer")).toMatchObject({
+			output: { ok: false },
+		});
+
+		const loaded = await backend.getConversation(id);
+		expect(loaded?.match?.activeSteal).toBeNull();
+		expect(loaded?.match?.qaHistory).toHaveLength(0);
+		expect(loaded?.match?.players[0]?.stuckCard).toBeNull();
+	});
 });

@@ -180,6 +180,7 @@ export async function startMatch(
 		})),
 		properties: {},
 		activeSteal: null,
+		currentQuestion: null,
 		qaHistory: [],
 		rankings: null,
 	};
@@ -284,6 +285,7 @@ export async function recordMoveAndTile(
 		};
 	}
 
+	match.currentQuestion = null;
 	await saveMatch(db, conversationId, match, now);
 
 	return {
@@ -307,6 +309,8 @@ export type DrawQuestionResult =
 			tile: number | null;
 			tileName: string | null;
 			theme: string;
+			topic: string | null;
+			imageUrl: string | null;
 			themeMatched: boolean;
 			difficulty: QuestionDifficulty;
 			reward: number;
@@ -441,12 +445,24 @@ export async function drawQuestion(
 		? isQuestionThemeMatch(drawn, tileTheme, tileName ?? undefined)
 		: true;
 
+	match.currentQuestion = {
+		questionId: drawn.id,
+		theme: drawn.theme,
+		topic: drawn.topic ?? null,
+		difficulty: drawn.difficulty,
+		question: drawn.question,
+		imageUrl: drawn.imageUrl ?? null,
+	};
+	await saveMatch(db, conversationId, match, now);
+
 	return {
 		ok: true,
 		player: resolvedPlayerName,
 		tile: tileIndex,
 		tileName,
 		theme: drawn.theme,
+		topic: drawn.topic ?? null,
+		imageUrl: drawn.imageUrl ?? null,
 		themeMatched,
 		difficulty: drawn.difficulty,
 		reward: QUESTION_REWARDS[drawn.difficulty],
@@ -560,6 +576,17 @@ export async function recordQuestionResult(
 		return {
 			ok: false,
 			error: "Nội dung câu hỏi không được để trống.",
+			snapshot: buildCompactSnapshot(match, nowMs),
+		};
+	}
+
+	const playerAnswerText =
+		typeof input.playerAnswer === "string" ? input.playerAnswer.trim() : "";
+	if (!playerAnswerText) {
+		return {
+			ok: false,
+			error:
+				"Chưa có câu trả lời của Người chơi. Nếu Người chơi chưa trả lời, hãy dùng draw_question để rút câu hỏi và chờ Người chơi trả lời trước khi ghi nhận kết quả.",
 			snapshot: buildCompactSnapshot(match, nowMs),
 		};
 	}
@@ -719,13 +746,21 @@ export async function recordQuestionResult(
 		tile: qaTile,
 		difficulty: input.difficulty,
 		question: questionText,
-		playerAnswer:
-			typeof input.playerAnswer === "string" ? input.playerAnswer.trim() : "",
+		playerAnswer: playerAnswerText,
 		correct: input.correct,
 		explanation: resolvedExplanation,
 		stealer: null,
 	};
 	match.qaHistory.push(qaEntry);
+	match.currentQuestion = {
+		questionId: catalogMatch?.id ?? null,
+		theme:
+			catalogMatch?.theme ?? (tile?.kind === "property" ? tile.theme : null),
+		topic: catalogMatch?.topic ?? null,
+		difficulty: input.difficulty,
+		question: questionText,
+		imageUrl: catalogMatch?.imageUrl ?? null,
+	};
 
 	await saveMatch(db, conversationId, match, now);
 
@@ -1322,6 +1357,7 @@ export async function endMatch(
 	match.timerStartedAt = null;
 	match.status = "finished";
 	match.finishedAt = nowMs;
+	match.currentQuestion = null;
 	if (match.activeSteal?.status === "open") {
 		match.activeSteal = null;
 	}

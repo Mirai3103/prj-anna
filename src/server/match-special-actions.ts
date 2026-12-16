@@ -130,6 +130,8 @@ export async function resolveChallenge(
 	if (input.action === "draw") {
 		const card =
 			CHALLENGE_DECK[pickRandomIndex(CHALLENGE_DECK.length, random)] ?? null;
+		match.currentQuestion = null;
+		await saveMatch(db, conversationId, match, now);
 		return {
 			ok: true,
 			action: "draw",
@@ -162,6 +164,7 @@ export async function resolveChallenge(
 			player.challengeStreak = nextStreak;
 		}
 
+		match.currentQuestion = null;
 		await saveMatch(db, conversationId, match, now);
 
 		return {
@@ -202,6 +205,7 @@ export async function resolveChallenge(
 		);
 	}
 
+	match.currentQuestion = null;
 	await saveMatch(db, conversationId, match, now);
 
 	return {

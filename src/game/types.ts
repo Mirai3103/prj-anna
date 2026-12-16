@@ -124,6 +124,16 @@ export interface ActiveStealState {
 	stealer: string | null;
 }
 
+/** Câu hỏi đang hiện hành trong lượt hỏi–đáp (dùng để hiển thị ảnh minh họa trên Sân khấu). */
+export interface CurrentQuestionState {
+	questionId: string | null;
+	theme: string | null;
+	topic: string | null;
+	difficulty: QuestionDifficulty;
+	question: string;
+	imageUrl: string | null;
+}
+
 /** Một lượt hỏi–đáp đã được ghi lại trong lịch sử Ván chơi. */
 export interface QAEntry {
 	id: string;
@@ -170,6 +180,7 @@ export interface MatchState {
 	/** Ánh xạ chỉ số ô Đất câu hỏi (chuỗi "1".."39") → tên Người chơi đang sở hữu nhà. */
 	properties: Record<string, string>;
 	activeSteal: ActiveStealState | null;
+	currentQuestion?: CurrentQuestionState | null;
 	qaHistory: QAEntry[];
 	rankings: PlayerRanking[] | null;
 }

@@ -19,6 +19,10 @@ import {
 	createSentenceReader,
 	type SentenceReader,
 } from "#/components/stage/spoken-sentences";
+import {
+	extractStreamingQuestionIllustration,
+	useStageQuestionReporter,
+} from "#/components/stage/stage-question";
 import { Button } from "#/components/ui/button";
 import {
 	MicIcon,
@@ -62,6 +66,7 @@ export function ChatPanel({
 	const [startingMessages] = useState(() => initialMessages);
 	const voice = useAnnaVoice();
 	const readAloud = useReadAloud(voice);
+	const reportStageQuestion = useStageQuestionReporter();
 	const menu = useMobileMenu();
 	const showMessages = menu.view === "chat";
 	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
@@ -94,6 +99,15 @@ export function ChatPanel({
 	useEffect(() => {
 		if (status === "streaming") onConversationChange();
 	}, [status]);
+
+	useEffect(() => {
+		if (!reportStageQuestion) return;
+		reportStageQuestion({
+			conversationId,
+			illustration: extractStreamingQuestionIllustration(messages),
+		});
+		return () => reportStageQuestion(null);
+	}, [conversationId, messages, reportStageQuestion]);
 
 	const isReplying = status === "submitted" || status === "streaming";
 	const canSend = !isReplying && input.trim() !== "";

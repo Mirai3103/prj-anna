@@ -447,6 +447,8 @@ describe("ánh xạ thẻ tóm tắt tool trong khung trò chuyện", () => {
 						tile: 12,
 						tileName: "Cổng Tò Vò Lý Sơn",
 						theme: "Biển đảo",
+						topic: "Cổng Tò Vò",
+						imageUrl: "/questions/dt-cong-to-vo.jpeg",
 						themeMatched: true,
 						difficulty: "easy",
 						reward: 1,

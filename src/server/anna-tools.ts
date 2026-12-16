@@ -167,7 +167,7 @@ export function createAnnaTools({
 
 		draw_question: tool({
 			description:
-				"Rút một câu hỏi mẫu từ bộ dữ liệu theo chủ đề ô Đất câu hỏi và độ khó Dễ (easy) / Vừa (medium) / Khó (hard) khi chơi không dùng thẻ giấy. Tự tránh lặp lại các mức đã sai nếu Người chơi đang bị kẹt thẻ câu hỏi và ưu tiên câu chưa từng hỏi trong Ván chơi.",
+				"Rút một câu hỏi mẫu từ bộ dữ liệu theo chủ đề ô Đất câu hỏi và độ khó Dễ (easy) / Vừa (medium) / Khó (hard) khi chơi không dùng thẻ giấy. Nếu Người chơi vừa di chuyển trong cùng lượt, BẮT BUỘC gọi record_move_and_tile trước rồi mới gọi draw_question để rút đúng ô. Sau khi rút xong, chỉ đọc câu hỏi cho Người chơi và CHỜ lượt sau trả lời — tuyệt đối KHÔNG gọi record_question_result trong cùng lượt và KHÔNG đọc lộ đáp án.",
 			inputSchema: jsonSchema<DrawQuestionInput>({
 				type: "object",
 				properties: {
@@ -198,7 +198,7 @@ export function createAnnaTools({
 
 		record_question_result: tool({
 			description:
-				"Ghi nhận kết quả một lượt hỏi–đáp (hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê trong một bước nếu truyền tile khác ô hiện tại hoặc steps). Tự đối chiếu với bộ câu hỏi mẫu nếu khớp hoặc chấp nhận câu hỏi đọc từ thẻ giấy tự do, lưu lịch sử hỏi–đáp, thưởng 1/2/3 tỏi (Dễ/Vừa/Khó) kèm thông tin mua nhà nếu đúng, hoặc mở quyền cướp và tự động phạt vào Trường học (Ô 10) nếu sai đủ cả 3 mức độ.",
+				"CHỈ gọi sau khi Người chơi đã thực sự đưa ra câu trả lời (hoặc nói bỏ cuộc/chịu thua). Tuyệt đối KHÔNG gọi tool này nếu Người chơi chỉ mới di chuyển và chọn độ khó mà chưa trả lời (khi đó hãy gọi record_move_and_tile rồi draw_question). Hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê nếu Người điều phối tường thuật cả bước đi lẫn đáp án; đối chiếu bộ mẫu nếu khớp hoặc lưu câu hỏi thẻ giấy tự do, thưởng 1/2/3 tỏi nếu đúng, hoặc mở quyền cướp và phạt vào Trường học (Ô 10) nếu sai đủ 3 mức.",
 			inputSchema: jsonSchema<RecordQuestionResultInput>({
 				type: "object",
 				properties: {
@@ -237,7 +237,8 @@ export function createAnnaTools({
 					},
 					playerAnswer: {
 						type: "string",
-						description: "Câu trả lời của Người chơi.",
+						description:
+							"Câu trả lời thực tế của Người chơi (không được tự điền sẵn hay đánh sai khi Người chơi chưa trả lời).",
 					},
 					correct: {
 						type: "boolean",

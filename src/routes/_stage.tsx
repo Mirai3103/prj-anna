@@ -25,6 +25,11 @@ import {
 	useAnnaVoiceController,
 } from "#/components/stage/anna-voice";
 import { Stage } from "#/components/stage/stage";
+import {
+	resolveMatchQuestionIllustration,
+	StageQuestionContext,
+	type StreamingQuestionReport,
+} from "#/components/stage/stage-question";
 import { Button } from "#/components/ui/button";
 import {
 	CloseIcon,
@@ -56,6 +61,8 @@ function StageLayout() {
 	// Lives here, not in the chat, so Lan keeps talking while the player switches Conversations.
 	const { voice, speakingText, controls } = useAnnaVoiceController();
 	const [menuView, setMenuView] = useState<MobileMenuView | null>(null);
+	const [streamingReport, setStreamingReport] =
+		useState<StreamingQuestionReport | null>(null);
 
 	const { conversationId } = useParams({ strict: false });
 	const conversationMatch = useMatch({
@@ -76,6 +83,12 @@ function StageLayout() {
 	const openTitle =
 		conversations.find((conversation) => conversation.id === conversationId)
 			?.title ?? UNTITLED;
+	const questionIllustration =
+		conversationId &&
+		streamingReport?.conversationId === conversationId &&
+		streamingReport.illustration !== undefined
+			? streamingReport.illustration
+			: resolveMatchQuestionIllustration(activeMatch);
 
 	function invalidateMatch() {
 		return router.invalidate({
@@ -85,77 +98,80 @@ function StageLayout() {
 
 	return (
 		<AnnaVoiceContext value={controls}>
-			<MobileMenuContext value={{ view: menuView, setView: setMenuView }}>
-				<main className="relative h-dvh w-full overflow-hidden">
-					<Stage
-						character={anna}
-						voice={voice}
-						speakingText={speakingText}
-						className="absolute inset-0"
-					/>
-					{/* Lets clicks through to the Stage around the left floating panels. */}
-					<div className="pointer-events-none absolute inset-y-3 left-3 z-20 hidden flex-col items-start gap-2 *:pointer-events-auto md:flex">
-						{activeConversation && activeMatch && (
-							<MatchHud
-								key={activeConversation.id}
-								conversationId={activeConversation.id}
-								match={activeMatch}
-								onMatchChange={invalidateMatch}
-								className="max-h-[min(30rem,52%)] shrink"
-							/>
-						)}
-						<ConversationSidebar
-							conversations={conversations}
-							className="overflow-hidden"
+			<StageQuestionContext value={setStreamingReport}>
+				<MobileMenuContext value={{ view: menuView, setView: setMenuView }}>
+					<main className="relative h-dvh w-full overflow-hidden">
+						<Stage
+							character={anna}
+							voice={voice}
+							speakingText={speakingText}
+							questionIllustration={questionIllustration}
+							className="absolute inset-0"
 						/>
-						<LiveButton />
-						<SettingsButton />
-					</div>
-
-					{menuView && (
-						<div className="surface-sheet absolute inset-0 z-10 animate-fade-in md:hidden" />
-					)}
-					<MobileHeader
-						title={openTitle}
-						voice={controls}
-						view={menuView}
-						hasMatch={hasMatch}
-						onViewChange={setMenuView}
-					/>
-					{menuView === "match" && activeConversation && activeMatch && (
-						<div
-							className={cx(
-								"absolute inset-x-3 bottom-3 z-20 flex flex-col md:hidden",
-								mobileMenuTop,
+						{/* Lets clicks through to the Stage around the left floating panels. */}
+						<div className="pointer-events-none absolute inset-y-3 left-3 z-20 hidden flex-col items-start gap-2 *:pointer-events-auto md:flex">
+							{activeConversation && activeMatch && (
+								<MatchHud
+									key={activeConversation.id}
+									conversationId={activeConversation.id}
+									match={activeMatch}
+									onMatchChange={invalidateMatch}
+									className="max-h-[min(30rem,52%)] shrink"
+								/>
 							)}
-						>
-							<MatchHud
-								key={activeConversation.id}
-								conversationId={activeConversation.id}
-								match={activeMatch}
-								onMatchChange={invalidateMatch}
-								collapsible={false}
-								className="min-h-0 flex-1"
-							/>
-						</div>
-					)}
-					{menuView === "history" && (
-						<div
-							className={cx(
-								"absolute inset-x-3 bottom-3 z-20 flex flex-col md:hidden",
-								mobileMenuTop,
-							)}
-						>
 							<ConversationSidebar
 								conversations={conversations}
-								collapsible={false}
+								className="overflow-hidden"
 							/>
+							<LiveButton />
+							<SettingsButton />
 						</div>
-					)}
 
-					<Outlet />
-				</main>
-			</MobileMenuContext>
+						{menuView && (
+							<div className="surface-sheet absolute inset-0 z-10 animate-fade-in md:hidden" />
+						)}
+						<MobileHeader
+							title={openTitle}
+							voice={controls}
+							view={menuView}
+							hasMatch={hasMatch}
+							onViewChange={setMenuView}
+						/>
+						{menuView === "match" && activeConversation && activeMatch && (
+							<div
+								className={cx(
+									"absolute inset-x-3 bottom-3 z-20 flex flex-col md:hidden",
+									mobileMenuTop,
+								)}
+							>
+								<MatchHud
+									key={activeConversation.id}
+									conversationId={activeConversation.id}
+									match={activeMatch}
+									onMatchChange={invalidateMatch}
+									collapsible={false}
+									className="min-h-0 flex-1"
+								/>
+							</div>
+						)}
+						{menuView === "history" && (
+							<div
+								className={cx(
+									"absolute inset-x-3 bottom-3 z-20 flex flex-col md:hidden",
+									mobileMenuTop,
+								)}
+							>
+								<ConversationSidebar
+									conversations={conversations}
+									collapsible={false}
+								/>
+							</div>
+						)}
+
+						<Outlet />
+					</main>
+				</MobileMenuContext>
+			</StageQuestionContext>
 		</AnnaVoiceContext>
 	);
 }
