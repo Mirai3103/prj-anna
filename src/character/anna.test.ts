@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDb } from "#/db";
 import { createAnnaTools } from "#/server/anna-tools";
-import { anna } from "./anna";
+import { anna, personaForLanguage } from "./anna";
 
 describe("persona tĩnh của Nhân vật Lan (Quản trò)", () => {
 	it("giữ system prompt hoàn toàn tĩnh và liệt kê khớp 100% toàn bộ công cụ Quản trò", () => {
@@ -74,5 +74,15 @@ describe("persona tĩnh của Nhân vật Lan (Quản trò)", () => {
 		expect(anna.persona).not.toMatch(/ván đấu|trận đấu|bàn chơi/i);
 		expect(anna.persona).not.toMatch(/thí sinh|trọng tài|thư ký/i);
 		expect(anna.persona).not.toMatch(/\b(?:dealer|avatar|bot)\b/i);
+	});
+
+	it("trả đúng system prompt tĩnh theo ngôn ngữ vi hoặc en đã khóa cho Cuộc trò chuyện", () => {
+		expect(personaForLanguage("vi")).toBe(anna.persona);
+		const enPersona = personaForLanguage("en");
+		expect(enPersona).toContain(anna.persona);
+		expect(enPersona).toContain(
+			"MANDATORY LANGUAGE FOR THIS CONVERSATION: ENGLISH",
+		);
+		expect(enPersona).toBe(personaForLanguage("en"));
 	});
 });

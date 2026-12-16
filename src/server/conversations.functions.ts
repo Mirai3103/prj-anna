@@ -1,5 +1,9 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import {
+	type ConversationLanguage,
+	isConversationLanguage,
+} from "#/lib/conversation-language";
 import { getBackend } from "./composition.server";
 
 /** Every Conversation without its messages, the most recently updated first. */
@@ -14,6 +18,25 @@ export const createConversationFn = createServerFn({ method: "POST" }).handler(
 		return { id: conversation.id };
 	},
 );
+
+/** Sets a Conversation's locked language before its first message. */
+export const setConversationLanguageFn = createServerFn({ method: "POST" })
+	.validator((data: { id: string; language: ConversationLanguage }) => {
+		if (!data || typeof data.id !== "string" || !data.id.trim()) {
+			throw new Error("Thiếu mã Cuộc trò chuyện.");
+		}
+		if (!isConversationLanguage(data.language)) {
+			throw new Error("Ngôn ngữ không hợp lệ.");
+		}
+		return { id: data.id, language: data.language };
+	})
+	.handler(async ({ data }) => {
+		const updated = await getBackend().setConversationLanguage(
+			data.id,
+			data.language,
+		);
+		return { id: updated.id, language: updated.language };
+	});
 
 /**
  * Loads a Conversation with all its messages, or throws `notFound`.

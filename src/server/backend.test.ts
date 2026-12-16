@@ -1,9 +1,10 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { describe, expect, it } from "vitest";
-import { anna } from "#/character/anna";
+import { anna, personaForLanguage } from "#/character/anna";
 import { createDb } from "#/db";
 import {
+	ConversationLanguageLockedError,
 	ConversationNotFoundError,
 	createBackend,
 	MAX_STEPS_PER_TURN,
@@ -515,5 +516,87 @@ describe("chọn provider giọng nói", () => {
 				],
 			},
 		});
+	});
+});
+
+describe("khóa ngôn ngữ Cuộc trò chuyện (vi / en)", () => {
+	it("cho đổi ngôn ngữ trước tin nhắn đầu tiên, inject đúng prompt theo ngôn ngữ và khóa không cho đổi sau khi đã nhắn", async () => {
+		const { backend, model } = setup("Hello everyone!");
+
+		const created = await backend.createConversation();
+		expect(created.language).toBe("vi");
+
+		const updated = await backend.setConversationLanguage(created.id, "en");
+		expect(updated.language).toBe("en");
+
+		await readAll(
+			await backend.sendMessage(created.id, { id: "u1", text: "Hi Lan!" }),
+		);
+
+		expect(model.doStreamCalls[0]?.prompt[0]).toEqual({
+			role: "system",
+			content: personaForLanguage("en"),
+		});
+
+		await expect(
+			backend.setConversationLanguage(created.id, "vi"),
+		).rejects.toThrow(ConversationLanguageLockedError);
+		// Gọi lại đúng ngôn ngữ đang khóa thì vẫn idempotent.
+		await expect(
+			backend.setConversationLanguage(created.id, "en"),
+		).resolves.toMatchObject({ language: "en" });
+	});
+
+	it("truyền đúng ngôn ngữ đã chọn xuống STT và TTS", async () => {
+		const sttLanguages: string[] = [];
+		const ttsLanguages: Array<string | undefined> = [];
+		const backend = createBackend({
+			model: new MockLanguageModelV4({ doStream: [] }),
+			stt: createSpeechServices({
+				defaultId: "mock",
+				providers: [
+					{
+						id: "mock",
+						label: "Mock STT",
+						service: {
+							async transcribe(_audio, { language }) {
+								sttLanguages.push(language);
+								return "hello";
+							},
+						},
+					},
+				],
+			}),
+			tts: createSpeechServices({
+				defaultId: "mock",
+				providers: [
+					{
+						id: "mock",
+						label: "Mock TTS",
+						service: {
+							async synthesize(_text, options) {
+								ttsLanguages.push(options?.language);
+								return new Blob(["audio"], { type: "audio/mpeg" });
+							},
+						},
+					},
+				],
+			}),
+			db: createDb(":memory:"),
+			random: Math.random,
+			now: tickingClock(),
+		});
+
+		await backend.transcribe(
+			new Blob(["a"], { type: "audio/webm" }),
+			null,
+			"en",
+		);
+		await backend.transcribe(new Blob(["a"], { type: "audio/webm" }));
+		await backend.speak("Hello!", null, "en");
+		await backend.speak("Xin chào!");
+
+		expect(sttLanguages).toEqual(["en", "vi"]);
+		expect(ttsLanguages).toEqual(["en", "vi"]);
 	});
 });

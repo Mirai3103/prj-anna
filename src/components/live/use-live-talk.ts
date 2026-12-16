@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { VoiceLevelSource } from "#/components/stage/lip-sync";
 import { analyserLevelSource } from "#/components/stage/lip-sync";
 import type { MatchState } from "#/game/types";
+import {
+	type ConversationLanguage,
+	DEFAULT_CONVERSATION_LANGUAGE,
+} from "#/lib/conversation-language";
 import { readLiveVoice } from "#/lib/live-voice-preference";
 import type { LiveEventView, LiveSessionStatus } from "#/server/live/types";
 import {
@@ -25,6 +29,7 @@ export interface LiveTalkOptions {
 
 export interface LiveTalk {
 	status: LiveTalkStatus;
+	language: ConversationLanguage;
 	sessionId: string | null;
 	conversationId: string | null;
 	title: string | null;
@@ -35,6 +40,7 @@ export interface LiveTalk {
 	speakingText: string | null;
 	voice: VoiceLevelSource | null;
 	elapsedMs: number;
+	setLanguage(language: ConversationLanguage): void;
 	start(): Promise<void>;
 	end(): Promise<void>;
 	toggleMuted(): void;
@@ -50,6 +56,12 @@ export function useLiveTalk(options: LiveTalkOptions = {}): LiveTalk {
 	const changedRef = useRef(options.onSessionsChanged);
 	changedRef.current = options.onSessionsChanged;
 	const [status, setStatus] = useState<LiveTalkStatus>("idle");
+	const [language, setLanguageState] = useState<ConversationLanguage>(
+		DEFAULT_CONVERSATION_LANGUAGE,
+	);
+	const languageRef = useRef<ConversationLanguage>(
+		DEFAULT_CONVERSATION_LANGUAGE,
+	);
 	const [sessionId, setSessionId] = useState<string | null>(null);
 	const [conversationId, setConversationId] = useState<string | null>(null);
 	const [title, setTitle] = useState<string | null>(null);
@@ -362,7 +374,7 @@ export function useLiveTalk(options: LiveTalkOptions = {}): LiveTalk {
 
 			const voice = readLiveVoice();
 			const started = await startLiveSessionFn({
-				data: { sdp, voice: voice ?? undefined },
+				data: { sdp, voice: voice ?? undefined, language: languageRef.current },
 			});
 			createdSessionId = started.liveSessionId;
 			sessionIdRef.current = started.liveSessionId;
@@ -431,6 +443,8 @@ export function useLiveTalk(options: LiveTalkOptions = {}): LiveTalk {
 				}
 				setSessionId(view.id);
 				setConversationId(view.conversationId);
+				languageRef.current = view.language;
+				setLanguageState(view.language);
 				setTitle(view.title);
 				setEvents(view.events);
 				setMatch(view.match);
@@ -468,6 +482,16 @@ export function useLiveTalk(options: LiveTalkOptions = {}): LiveTalk {
 		cursorRef.current = 0;
 	}, [cleanupConnection, status]);
 
+	const setLanguage = useCallback(
+		(next: ConversationLanguage) => {
+			// Chỉ cho đổi ngôn ngữ trước khi bắt đầu Phiên trực tiếp mới.
+			if (status !== "idle") return;
+			languageRef.current = next;
+			setLanguageState(next);
+		},
+		[status],
+	);
+
 	const toggleMuted = useCallback(() => {
 		const next = !mutedRef.current;
 		mutedRef.current = next;
@@ -495,6 +519,7 @@ export function useLiveTalk(options: LiveTalkOptions = {}): LiveTalk {
 
 	return {
 		status,
+		language,
 		sessionId,
 		conversationId,
 		title,
@@ -505,6 +530,7 @@ export function useLiveTalk(options: LiveTalkOptions = {}): LiveTalk {
 		speakingText,
 		voice,
 		elapsedMs,
+		setLanguage,
 		start,
 		end,
 		toggleMuted,

@@ -1,9 +1,13 @@
 import { type TextToSpeech, TextToSpeechError } from "./text-to-speech";
 
+export const DEFAULT_VIENEU_ENGLISH_VOICE_ID = "emily";
+
 export interface VieNeuTextToSpeechOptions {
 	apiKey: string;
-	/** A VieNeu v4 voice id from `GET /v1/voices`, e.g. `nho-ngot-ngao` (`VIENEU_VOICE_ID`). */
+	/** A VieNeu v4 Vietnamese voice id from `GET /v1/voices`, e.g. `nho-ngot-ngao` (`VIENEU_VOICE_ID`). */
 	voiceId: string;
+	/** A VieNeu v4 English voice id (`VIENEU_ENGLISH_VOICE_ID`); defaults to `emily`. */
+	englishVoiceId?: string;
 	/** Injected so tests never call the real API. */
 	fetch: typeof globalThis.fetch;
 }
@@ -14,16 +18,20 @@ const SPEECH_URL = "https://api.vieneu.io/api/v1/audio/speech";
 const ENGINE_MODEL = "vieneu-v4";
 
 /**
- * TextToSpeech through VieNeu's OpenAI-compatible speech endpoint, which reads Vietnamese
- * natively. Synchronous (no job polling); answers with WAV.
+ * TextToSpeech through VieNeu's OpenAI-compatible speech endpoint, supporting separate Vietnamese
+ * and English voices. Synchronous (no job polling); answers with WAV.
  */
 export function createVieNeuTextToSpeech({
 	apiKey,
 	voiceId,
+	englishVoiceId = DEFAULT_VIENEU_ENGLISH_VOICE_ID,
 	fetch,
 }: VieNeuTextToSpeechOptions): TextToSpeech {
+	const trimmedEnglishVoice =
+		englishVoiceId.trim() || DEFAULT_VIENEU_ENGLISH_VOICE_ID;
 	return {
-		async synthesize(text) {
+		async synthesize(text, options) {
+			const voice = options?.language === "en" ? trimmedEnglishVoice : voiceId;
 			const response = await fetch(SPEECH_URL, {
 				method: "POST",
 				headers: {
@@ -33,7 +41,7 @@ export function createVieNeuTextToSpeech({
 				body: JSON.stringify({
 					model: ENGINE_MODEL,
 					input: text,
-					voice: voiceId,
+					voice,
 					response_format: "wav",
 				}),
 			});

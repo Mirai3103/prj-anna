@@ -30,6 +30,8 @@ import {
 	SpeakerIcon,
 	SpeakerOffIcon,
 } from "#/components/ui/icons";
+import { LanguageBadge, LanguagePicker } from "#/components/ui/language-picker";
+import type { ConversationLanguage } from "#/lib/conversation-language";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage } from "#/server/anna-tools";
 import { type PushToTalk, usePushToTalk } from "./push-to-talk";
@@ -37,8 +39,12 @@ import { blocksOf, ToolSummaryCard } from "./tool-cards";
 
 interface ChatPanelProps {
 	conversationId: string;
+	/** Ngôn ngữ đã lưu cho Cuộc trò chuyện; chỉ đổi được trước khi gửi tin nhắn đầu tiên. */
+	initialLanguage: ConversationLanguage;
 	/** Messages already saved in the Conversation, shown before anything new. */
 	initialMessages: AnnaUIMessage[];
+	/** Lưu lựa chọn ngôn ngữ trước tin nhắn đầu tiên lên server. */
+	onLanguageChange: (language: ConversationLanguage) => Promise<void>;
 	/**
 	 * Called when the saved Conversation has changed: once the reply starts (the player's message,
 	 * and with it the title, is saved by then) and once the turn ends.
@@ -57,15 +63,22 @@ interface ChatPanelProps {
  */
 export function ChatPanel({
 	conversationId,
+	initialLanguage,
 	initialMessages,
+	onLanguageChange,
 	onConversationChange,
 	className,
 }: ChatPanelProps) {
 	const [input, setInput] = useState("");
+	const [language, setLanguage] =
+		useState<ConversationLanguage>(initialLanguage);
+	const [savingLanguage, setSavingLanguage] = useState(false);
+	const [languageError, setLanguageError] = useState<string | null>(null);
+	const pendingLanguageRef = useRef<Promise<void> | null>(null);
 	// Keep the initial snapshot stable across route invalidations (e.g. Match HUD refreshes).
 	const [startingMessages] = useState(() => initialMessages);
 	const voice = useAnnaVoice();
-	const readAloud = useReadAloud(voice);
+	const readAloud = useReadAloud(voice, language);
 	const reportStageQuestion = useStageQuestionReporter();
 	const menu = useMobileMenu();
 	const showMessages = menu.view === "chat";
@@ -110,11 +123,37 @@ export function ChatPanel({
 	}, [conversationId, messages, reportStageQuestion]);
 
 	const isReplying = status === "submitted" || status === "streaming";
-	const canSend = !isReplying && input.trim() !== "";
+	const isLanguageLocked = messages.length > 0 || isReplying;
+	const canSend = !isReplying && !savingLanguage && input.trim() !== "";
+
+	useEffect(() => {
+		if (!isLanguageLocked) setLanguage(initialLanguage);
+	}, [initialLanguage, isLanguageLocked]);
+
+	function handleSelectLanguage(next: ConversationLanguage) {
+		if (isLanguageLocked || savingLanguage || next === language) return;
+		const previous = language;
+		setLanguage(next);
+		setLanguageError(null);
+		setSavingLanguage(true);
+		const save = onLanguageChange(next)
+			.catch(() => {
+				setLanguage(previous);
+				setLanguageError("Không đổi được ngôn ngữ lúc này.");
+			})
+			.finally(() => {
+				if (pendingLanguageRef.current === save) {
+					pendingLanguageRef.current = null;
+				}
+				setSavingLanguage(false);
+			});
+		pendingLanguageRef.current = save;
+	}
 
 	/** What the player said by push-to-talk, waiting for Lan to finish the reply in progress. */
 	const [spoken, setSpoken] = useState<string | null>(null);
 	const talk = usePushToTalk({
+		language,
 		// The player cuts in: Lan falls silent at once.
 		onStart: () => readAloud.stop(),
 		// Said twice during one reply: both go, as one message.
@@ -123,10 +162,10 @@ export function ChatPanel({
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: sends once the reply in progress is done.
 	useEffect(() => {
-		if (spoken === null || isReplying) return;
+		if (spoken === null || isReplying || savingLanguage) return;
 		sendMessage({ text: spoken });
 		setSpoken(null);
-	}, [spoken, isReplying]);
+	}, [spoken, isReplying, savingLanguage]);
 
 	/** Asks for the failed reply again. Whatever Lan was still saying stops first. */
 	function retry() {
@@ -193,7 +232,10 @@ export function ChatPanel({
 			)}
 		>
 			<header className="flex items-center justify-between px-4 pt-3 pb-2 max-md:hidden">
-				<h2 className="text-base font-semibold text-primary-900">Lan</h2>
+				<div className="flex items-center gap-2">
+					<h2 className="text-base font-semibold text-primary-900">Lan</h2>
+					{isLanguageLocked && <LanguageBadge language={language} />}
+				</div>
 				<Button
 					variant="ghost"
 					shape="circle"
@@ -221,9 +263,25 @@ export function ChatPanel({
 				)}
 			>
 				{visibleMessages.length === 0 && status === "ready" && (
-					<p className="m-auto text-sm text-primary-700/80">
-						Chào Lan một tiếng để bắt đầu nhé.
-					</p>
+					<div className="m-auto flex flex-col items-center gap-2.5 px-4 text-center">
+						<LanguagePicker
+							value={language}
+							onChange={handleSelectLanguage}
+							disabled={isLanguageLocked || savingLanguage}
+						/>
+						<p className="text-xs text-neutral-500">
+							Chọn ngôn ngữ trước tin nhắn đầu tiên (cố định suốt cuộc trò
+							chuyện).
+						</p>
+						{languageError && (
+							<p role="alert" className="text-xs text-complementary-700">
+								{languageError}
+							</p>
+						)}
+						<p className="text-sm text-primary-700/80">
+							Chào Lan một tiếng để bắt đầu nhé.
+						</p>
+					</div>
 				)}
 
 				{visibleMessages.map(({ message, blocks }) => {
@@ -294,6 +352,22 @@ export function ChatPanel({
 
 				<MicButton talk={talk} variant="secondary" size="lg" />
 			</form>
+
+			{/* Trên điện thoại, hiện thanh chọn ngôn ngữ ngay phía trên ô nhập trước tin nhắn đầu tiên. */}
+			{!isLanguageLocked && !showMessages && (
+				<div className="flex flex-col items-center gap-1 px-3 pb-1 md:hidden">
+					<LanguagePicker
+						value={language}
+						onChange={handleSelectLanguage}
+						disabled={savingLanguage}
+					/>
+					{languageError && (
+						<p role="alert" className="text-xs text-complementary-700">
+							{languageError}
+						</p>
+					)}
+				</div>
+			)}
 
 			{/* A phone's composer: one line, with the mic inside it and send beside it. */}
 			<form
@@ -462,12 +536,14 @@ function MessageBubble({
  * sentence that has become whole goes to her voice. Only her words are read, never the tool call
  * cards between them.
  */
-function useReadAloud(voice: AnnaVoice) {
+function useReadAloud(voice: AnnaVoice, language: ConversationLanguage) {
 	const readingRef = useRef<{
 		messageId: string;
 		sentences: SentenceReader;
 		spoken: SpokenReply;
 	} | null>(null);
+	const languageRef = useRef(language);
+	languageRef.current = language;
 
 	// Switching Conversations unmounts the chat panel, and Lan stops mid-reply.
 	useEffect(() => () => readingRef.current?.spoken.stop(), []);
@@ -479,7 +555,7 @@ function useReadAloud(voice: AnnaVoice) {
 				reading = {
 					messageId: reply.id,
 					sentences: createSentenceReader(),
-					spoken: voice.startReply(),
+					spoken: voice.startReply({ language: languageRef.current }),
 				};
 				readingRef.current = reading;
 			}

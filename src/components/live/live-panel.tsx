@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { ToolSummaryCard } from "#/components/chat/tool-cards";
 import { Button } from "#/components/ui/button";
 import { MicIcon, SpeakerIcon, SpeakerOffIcon } from "#/components/ui/icons";
+import { LanguageBadge, LanguagePicker } from "#/components/ui/language-picker";
 import { cx } from "#/lib/cx";
 import type { LiveSessionSummary } from "#/server/live/types";
 import {
@@ -55,9 +56,14 @@ export function LivePanel({
 		>
 			<header className="hidden items-start justify-between gap-3 md:flex">
 				<div className="min-w-0">
-					<h2 className="truncate text-base font-semibold text-primary-900">
-						Trò chuyện trực tiếp
-					</h2>
+					<div className="flex items-center gap-2">
+						<h2 className="truncate text-base font-semibold text-primary-900">
+							Trò chuyện trực tiếp
+						</h2>
+						{talk.status !== "idle" && (
+							<LanguageBadge language={talk.language} />
+						)}
+					</div>
 					<p className="truncate text-xs text-neutral-600">
 						{STATUS_LABEL[talk.status]}
 						{talk.title ? ` · ${talk.title}` : ""}
@@ -103,11 +109,25 @@ export function LivePanel({
 				className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto py-1"
 			>
 				{blocks.length === 0 ? (
-					<p className="m-auto max-w-72 text-center text-sm text-primary-700/80">
-						{isRunning
-							? "Lan đang nghe. Cứ nói tự nhiên, không cần giữ nút micro."
-							: "Bấm Bắt đầu trò chuyện rồi nói với Lan. Micro sẽ mở liên tục trong phiên."}
-					</p>
+					<div className="m-auto flex max-w-72 flex-col items-center gap-2.5 text-center">
+						{talk.status === "idle" && (
+							<>
+								<LanguagePicker
+									value={talk.language}
+									onChange={talk.setLanguage}
+									disabled={!configured}
+								/>
+								<p className="text-xs text-neutral-500">
+									Chọn ngôn ngữ trước khi bắt đầu (cố định suốt phiên).
+								</p>
+							</>
+						)}
+						<p className="text-sm text-primary-700/80">
+							{isRunning
+								? "Lan đang nghe. Cứ nói tự nhiên, không cần giữ nút micro."
+								: "Bấm Bắt đầu trò chuyện rồi nói với Lan. Micro sẽ mở liên tục trong phiên."}
+						</p>
+					</div>
 				) : (
 					blocks.map((block) =>
 						block.kind === "message" ? (
@@ -191,11 +211,25 @@ export function LiveMobileBar({
 					{talk.error}
 				</p>
 			)}
+			{talk.status === "idle" && (
+				<div className="mb-2 flex justify-center">
+					<LanguagePicker
+						value={talk.language}
+						onChange={talk.setLanguage}
+						disabled={!configured}
+					/>
+				</div>
+			)}
 			<div className="flex items-center gap-2">
 				<div className="min-w-0 flex-1">
-					<p className="truncate text-sm font-semibold text-primary-800">
-						{detail}
-					</p>
+					<div className="flex items-center gap-1.5">
+						<p className="truncate text-sm font-semibold text-primary-800">
+							{detail}
+						</p>
+						{talk.status !== "idle" && (
+							<LanguageBadge language={talk.language} />
+						)}
+					</div>
 					{talk.title && (
 						<p className="truncate text-xs text-neutral-600">{talk.title}</p>
 					)}

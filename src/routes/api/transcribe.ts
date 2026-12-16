@@ -1,4 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import {
+	CONVERSATION_LANGUAGE_HEADER,
+	normalizeConversationLanguage,
+} from "#/lib/conversation-language";
 import { STT_PROVIDER_HEADER } from "#/lib/speech-preferences";
 import { getBackend } from "#/server/composition.server";
 
@@ -8,8 +12,8 @@ const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 /**
  * Hears a push-to-talk recording. Takes the audio as recorded by MediaRecorder (the raw body,
  * typed with its MIME type) and answers `{ text }`, trimmed; empty when nothing was recognised.
- * The player's STT pick arrives in `STT_PROVIDER_HEADER`; the default provider hears when it is
- * missing or unusable. The STT key stays here on the server.
+ * The player's STT pick arrives in `STT_PROVIDER_HEADER`; the Conversation's locked language
+ * arrives in `CONVERSATION_LANGUAGE_HEADER`. The STT key stays here on the server.
  */
 export const Route = createFileRoute("/api/transcribe")({
 	server: {
@@ -27,6 +31,9 @@ export const Route = createFileRoute("/api/transcribe")({
 					const text = await getBackend().transcribe(
 						audio,
 						request.headers.get(STT_PROVIDER_HEADER),
+						normalizeConversationLanguage(
+							request.headers.get(CONVERSATION_LANGUAGE_HEADER),
+						),
 					);
 					return Response.json(
 						{ text },

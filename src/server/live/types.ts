@@ -1,4 +1,5 @@
 import type { MatchState } from "#/game/types";
+import type { ConversationLanguage } from "#/lib/conversation-language";
 
 export type LiveSessionStatus = "starting" | "active" | "ended" | "failed";
 
@@ -37,11 +38,12 @@ export interface LiveEventView {
 	createdAt: Date;
 }
 
-/** A live session row joined with the title of its Conversation. */
+/** A live session row joined with the title and locked language of its Conversation. */
 export interface LiveSessionSummary {
 	id: string;
 	conversationId: string;
 	title: string | null;
+	language: ConversationLanguage;
 	status: LiveSessionStatus;
 	error: string | null;
 	startedAt: Date;

@@ -1,4 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import {
+	type ConversationLanguage,
+	normalizeConversationLanguage,
+} from "#/lib/conversation-language";
 import { TTS_PROVIDER_HEADER } from "#/lib/speech-preferences";
 import { getBackend } from "#/server/composition.server";
 
@@ -6,8 +10,8 @@ import { getBackend } from "#/server/composition.server";
 const MAX_TEXT_LENGTH = 5000;
 
 /**
- * Reads a sentence of Lan's reply aloud. Takes `{ text }` and answers with the encoded audio, or
- * `204` when the sentence has nothing to say. The player's TTS pick arrives in
+ * Reads a sentence of Lan's reply aloud. Takes `{ text, language? }` and answers with the encoded
+ * audio, or `204` when the sentence has nothing to say. The player's TTS pick arrives in
  * `TTS_PROVIDER_HEADER`; the default provider reads when it is missing or unusable. The TTS key
  * stays here on the server.
  */
@@ -15,8 +19,10 @@ export const Route = createFileRoute("/api/speak")({
 	server: {
 		handlers: {
 			POST: async ({ request }) => {
-				const text = parseSpeakRequest(await request.json().catch(() => null));
-				if (text === null) {
+				const parsed = parseSpeakRequest(
+					await request.json().catch(() => null),
+				);
+				if (parsed === null) {
 					return Response.json(
 						{ error: "Yêu cầu không hợp lệ" },
 						{ status: 400 },
@@ -25,8 +31,9 @@ export const Route = createFileRoute("/api/speak")({
 
 				try {
 					const audio = await getBackend().speak(
-						text,
+						parsed.text,
 						request.headers.get(TTS_PROVIDER_HEADER),
+						parsed.language,
 					);
 					if (!audio) return new Response(null, { status: 204 });
 					return new Response(audio, {
@@ -48,11 +55,18 @@ export const Route = createFileRoute("/api/speak")({
 	},
 });
 
-function parseSpeakRequest(body: unknown): string | null {
+function parseSpeakRequest(
+	body: unknown,
+): { text: string; language: ConversationLanguage } | null {
 	if (typeof body !== "object" || body === null || !("text" in body)) {
 		return null;
 	}
-	const { text } = body;
-	if (typeof text !== "string" || text.length > MAX_TEXT_LENGTH) return null;
-	return text;
+	const record = body as { text?: unknown; language?: unknown };
+	if (typeof record.text !== "string" || record.text.length > MAX_TEXT_LENGTH) {
+		return null;
+	}
+	return {
+		text: record.text,
+		language: normalizeConversationLanguage(record.language),
+	};
 }

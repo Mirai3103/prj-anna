@@ -11,6 +11,9 @@ export const conversations = sqliteTable("conversations", {
 	mode: text("mode", { enum: ["chat", "live"] })
 		.notNull()
 		.default("chat"),
+	language: text("language", { enum: ["vi", "en"] })
+		.notNull()
+		.default("vi"),
 	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });

@@ -48,6 +48,33 @@ describe("VieNeu TTS", () => {
 		});
 	});
 
+	it("dùng giọng tiếng Anh mặc định là emily khi ngôn ngữ là en, và cho phép cấu hình giọng Anh riêng", async () => {
+		const { tts, requests } = setup(audioResponse);
+
+		await tts.synthesize("Hello players!", { language: "en" });
+		expect(await (requests[0] as Request).json()).toMatchObject({
+			voice: "emily",
+			input: "Hello players!",
+		});
+
+		const custom = fakeFetch(audioResponse);
+		const customTts = createVieNeuTextToSpeech({
+			apiKey: "vn_sk_test",
+			voiceId: "nho-ngot-ngao",
+			englishVoiceId: "aria",
+			fetch: custom.fetch,
+		});
+		await customTts.synthesize("Welcome!", { language: "en" });
+		await customTts.synthesize("Xin chào!", { language: "vi" });
+
+		expect(await (custom.requests[0] as Request).json()).toMatchObject({
+			voice: "aria",
+		});
+		expect(await (custom.requests[1] as Request).json()).toMatchObject({
+			voice: "nho-ngot-ngao",
+		});
+	});
+
 	it("trả về audio nhận được, gắn loại audio/wav", async () => {
 		const { tts } = setup(audioResponse);
 

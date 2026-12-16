@@ -1,7 +1,12 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { ChatPanel } from "#/components/chat/chat-panel";
+import type { ConversationLanguage } from "#/lib/conversation-language";
 import { cx } from "#/lib/cx";
-import { getConversationFn } from "#/server/conversations.functions";
+import {
+	getConversationFn,
+	setConversationLanguageFn,
+} from "#/server/conversations.functions";
 import { Route as StageRoute } from "./_stage";
 
 export const Route = createFileRoute("/_stage/c/$conversationId")({
@@ -16,12 +21,23 @@ export const Route = createFileRoute("/_stage/c/$conversationId")({
 function ConversationPage() {
 	const conversation = Route.useLoaderData();
 	const router = useRouter();
+	const setConversationLanguage = useServerFn(setConversationLanguageFn);
+
+	async function handleLanguageChange(language: ConversationLanguage) {
+		await setConversationLanguage({ data: { id: conversation.id, language } });
+		await router.invalidate({
+			filter: (match) =>
+				match.routeId === StageRoute.id || match.routeId === Route.id,
+		});
+	}
 
 	return (
 		<ChatPanel
 			key={conversation.id}
 			conversationId={conversation.id}
+			initialLanguage={conversation.language}
 			initialMessages={conversation.messages}
+			onLanguageChange={handleLanguageChange}
 			// A saved turn can retitle/reorder the Conversation and mutate Match state for the live HUD.
 			onConversationChange={() =>
 				router.invalidate({

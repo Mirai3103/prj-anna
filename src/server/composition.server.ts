@@ -132,6 +132,7 @@ const TTS_PROVIDERS: Record<string, Provider<TextToSpeech>> = {
 		createVieNeuTextToSpeech({
 			apiKey: env.VIENEU_API_KEY,
 			voiceId: env.VIENEU_VOICE_ID,
+			englishVoiceId: process.env.VIENEU_ENGLISH_VOICE_ID?.trim() || undefined,
 			fetch: globalThis.fetch,
 		}),
 	),

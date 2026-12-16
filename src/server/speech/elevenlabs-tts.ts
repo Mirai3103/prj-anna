@@ -14,6 +14,17 @@ export interface ElevenLabsTextToSpeechOptions {
 	fetch: typeof globalThis.fetch;
 }
 
+/**
+ * ElevenLabs models that accept an explicit `language_code` hint.
+ * Older `eleven_multilingual_v2` rejects `language_code` and infers language from text instead.
+ */
+function supportsLanguageCode(modelId: string): boolean {
+	return (
+		modelId.startsWith("eleven_flash_v2_5") ||
+		modelId.startsWith("eleven_turbo_v2_5")
+	);
+}
+
 /** TextToSpeech through ElevenLabs' text-to-speech endpoint. Answers with MP3. */
 export function createElevenLabsTextToSpeech({
 	apiKey,
@@ -22,7 +33,11 @@ export function createElevenLabsTextToSpeech({
 	fetch,
 }: ElevenLabsTextToSpeechOptions): TextToSpeech {
 	return {
-		async synthesize(text) {
+		async synthesize(text, options) {
+			const payload: Record<string, string> = { text, model_id: modelId };
+			if (options?.language && supportsLanguageCode(modelId)) {
+				payload.language_code = options.language;
+			}
 			const response = await fetch(
 				`${ELEVENLABS_API_BASE_URL}/text-to-speech/${encodeURIComponent(voiceId)}`,
 				{
@@ -32,7 +47,7 @@ export function createElevenLabsTextToSpeech({
 						"Content-Type": "application/json",
 						Accept: "audio/mpeg",
 					},
-					body: JSON.stringify({ text, model_id: modelId }),
+					body: JSON.stringify(payload),
 				},
 			);
 			if (!response.ok) {

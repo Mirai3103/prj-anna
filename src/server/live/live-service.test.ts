@@ -247,4 +247,22 @@ describe("delegated tools", () => {
 		expect(view?.status).toBe("failed");
 		expect(view?.error).toContain("mất kết nối");
 	});
+
+	it("lưu ngôn ngữ en đã chọn cho Phiên trực tiếp và truyền prompt tiếng Anh cho cả Live lẫn backend", async () => {
+		const ctx = setup();
+		const session = await ctx.service.start("offer-sdp", "marin", "en");
+
+		expect(ctx.config?.instructions).toContain(
+			"This session is permanently locked to English.",
+		);
+		expect(ctx.config?.backendInstructions).toContain(
+			"MANDATORY LANGUAGE FOR THIS CONVERSATION: ENGLISH",
+		);
+
+		const view = await ctx.service.get(session.liveSessionId);
+		expect(view?.language).toBe("en");
+
+		const listed = await ctx.service.list();
+		expect(listed[0]?.language).toBe("en");
+	});
 });

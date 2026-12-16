@@ -2,11 +2,18 @@ import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import type { FunctionTool } from "openai/resources/responses/responses";
 import type { Db } from "#/db";
 import { conversations, liveEvents, liveSessions } from "#/db/schema";
+import {
+	type ConversationLanguage,
+	normalizeConversationLanguage,
+} from "#/lib/conversation-language";
 import { titleFrom } from "#/lib/conversation-title";
 import { isLiveVoice } from "#/lib/live-voices";
 import { createAnnaTools } from "../anna-tools";
 import { loadMatch } from "../match-store";
-import { LIVE_BACKEND_INSTRUCTIONS, LIVE_INSTRUCTIONS } from "./prompts";
+import {
+	liveBackendInstructionsForLanguage,
+	liveInstructionsForLanguage,
+} from "./prompts";
 import {
 	executeFunctionTool,
 	type RegisteredTool,
@@ -70,7 +77,11 @@ export interface LiveService {
 	readonly configured: boolean;
 	/** The server's configured voice, used when the browser sends no valid pick. */
 	readonly defaultVoice: string;
-	start(sdp: string, voice?: string): Promise<StartedLiveSession>;
+	start(
+		sdp: string,
+		voice?: string,
+		language?: ConversationLanguage,
+	): Promise<StartedLiveSession>;
 	end(sessionId: string): Promise<void>;
 	get(sessionId: string, after?: number): Promise<LiveSessionView | null>;
 	list(): Promise<LiveSessionSummary[]>;
@@ -120,6 +131,7 @@ export function createLiveService(deps: LiveServiceDeps): LiveService {
 	async function start(
 		sdp: string,
 		requestedVoice?: string,
+		requestedLanguage?: ConversationLanguage,
 	): Promise<StartedLiveSession> {
 		if (!provider) throw new LiveUnavailableError();
 		if (sdp.trim() === "")
@@ -128,6 +140,7 @@ export function createLiveService(deps: LiveServiceDeps): LiveService {
 			requestedVoice && isLiveVoice(requestedVoice)
 				? requestedVoice
 				: deps.voice;
+		const language = normalizeConversationLanguage(requestedLanguage);
 
 		const at = now();
 		const conversationId = crypto.randomUUID();
@@ -138,6 +151,7 @@ export function createLiveService(deps: LiveServiceDeps): LiveService {
 			id: conversationId,
 			title: null,
 			mode: "live",
+			language,
 			createdAt: at,
 			updatedAt: at,
 		});
@@ -176,8 +190,8 @@ export function createLiveService(deps: LiveServiceDeps): LiveService {
 					liveModel: deps.liveModel,
 					backendModel: deps.backendModel,
 					voice,
-					instructions: LIVE_INSTRUCTIONS,
-					backendInstructions: LIVE_BACKEND_INSTRUCTIONS,
+					instructions: liveInstructionsForLanguage(language),
+					backendInstructions: liveBackendInstructionsForLanguage(language),
 					tools: toFunctionTools(tools),
 				},
 			});
@@ -504,6 +518,7 @@ export function createLiveService(deps: LiveServiceDeps): LiveService {
 				id: liveSessions.id,
 				conversationId: liveSessions.conversationId,
 				title: conversations.title,
+				language: conversations.language,
 				status: liveSessions.status,
 				error: liveSessions.error,
 				startedAt: liveSessions.startedAt,
@@ -540,6 +555,7 @@ export function createLiveService(deps: LiveServiceDeps): LiveService {
 				id: liveSessions.id,
 				conversationId: liveSessions.conversationId,
 				title: conversations.title,
+				language: conversations.language,
 				status: liveSessions.status,
 				error: liveSessions.error,
 				startedAt: liveSessions.startedAt,

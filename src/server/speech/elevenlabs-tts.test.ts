@@ -48,6 +48,30 @@ describe("ElevenLabs TTS", () => {
 		});
 	});
 
+	it("gửi language_code cho model flash/turbo v2.5 và bỏ qua với multilingual v2", async () => {
+		const { tts, requests } = setup(audioResponse);
+
+		await tts.synthesize("Hello players!", { language: "en" });
+		expect(await (requests[0] as Request).json()).toEqual({
+			text: "Hello players!",
+			model_id: "eleven_flash_v2_5",
+			language_code: "en",
+		});
+
+		const multi = fakeFetch(audioResponse);
+		const multiTts = createElevenLabsTextToSpeech({
+			apiKey: "sk-test",
+			voiceId: "voice-123",
+			modelId: "eleven_multilingual_v2",
+			fetch: multi.fetch,
+		});
+		await multiTts.synthesize("Hello players!", { language: "en" });
+		expect(await (multi.requests[0] as Request).json()).toEqual({
+			text: "Hello players!",
+			model_id: "eleven_multilingual_v2",
+		});
+	});
+
 	it("trả về audio nhận được, kèm loại audio", async () => {
 		const { tts } = setup(audioResponse);
 

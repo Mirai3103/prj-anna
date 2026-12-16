@@ -1,0 +1,1 @@
+ALTER TABLE `conversations` ADD `language` text DEFAULT 'vi' NOT NULL;

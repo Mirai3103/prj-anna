@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import {
+	CONVERSATION_LANGUAGE_HEADER,
+	type ConversationLanguage,
+} from "#/lib/conversation-language";
 import { speechProviderHeader } from "#/lib/speech-preferences";
 
 /** Recording: the mic is on. Transcribing: released, waiting for the words. */
@@ -14,6 +18,8 @@ const MIC_PROMPT_MS = 500;
 const NOTICE_MS = 5000;
 
 interface PushToTalkOptions {
+	/** Ngôn ngữ đã chọn của Cuộc trò chuyện, truyền lên STT khi nhận diện giọng nói. */
+	language: ConversationLanguage;
 	/** The player started talking: Lan falls silent. */
 	onStart(): void;
 	/** What the player said, trimmed and never empty. */
@@ -140,7 +146,7 @@ export function usePushToTalk(options: PushToTalkOptions): PushToTalk {
 		}
 		let text: string;
 		try {
-			text = await transcribe(audio);
+			text = await transcribe(audio, optionsRef.current.language);
 		} catch (error) {
 			console.error("Push-to-talk STT failed:", error);
 			if (pressRef.current === current) {
@@ -232,10 +238,17 @@ export function usePushToTalk(options: PushToTalkOptions): PushToTalk {
 const NOTHING_HEARD = "Lan chưa nghe rõ. Bạn nói lại nhé.";
 
 /** What the player said in `audio`, trimmed; empty when nothing was recognised. */
-async function transcribe(audio: Blob): Promise<string> {
+async function transcribe(
+	audio: Blob,
+	language: ConversationLanguage,
+): Promise<string> {
 	const response = await fetch("/api/transcribe", {
 		method: "POST",
-		headers: { "Content-Type": audio.type, ...speechProviderHeader("stt") },
+		headers: {
+			"Content-Type": audio.type,
+			[CONVERSATION_LANGUAGE_HEADER]: language,
+			...speechProviderHeader("stt"),
+		},
 		body: audio,
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);

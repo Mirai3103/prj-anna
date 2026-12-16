@@ -1,4 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import {
+	type ConversationLanguage,
+	normalizeConversationLanguage,
+} from "#/lib/conversation-language";
 import { LIVE_VOICES } from "#/lib/live-voices";
 import { getLiveService } from "./composition.server";
 
@@ -43,16 +47,25 @@ export const getLiveVoiceSettingsFn = createServerFn({ method: "GET" }).handler(
 
 /** Creates the provider session and returns the SDP answer the browser applies. */
 export const startLiveSessionFn = createServerFn({ method: "POST" })
-	.validator((data: { sdp: string; voice?: string }) => {
-		if (!data || typeof data.sdp !== "string" || data.sdp.trim() === "") {
-			throw new Error("Thiếu SDP offer cho phiên trực tiếp.");
-		}
-		return {
-			sdp: data.sdp,
-			voice: typeof data.voice === "string" ? data.voice : undefined,
-		};
-	})
-	.handler(({ data }) => getLiveService().start(data.sdp, data.voice));
+	.validator(
+		(data: {
+			sdp: string;
+			voice?: string;
+			language?: ConversationLanguage;
+		}) => {
+			if (!data || typeof data.sdp !== "string" || data.sdp.trim() === "") {
+				throw new Error("Thiếu SDP offer cho phiên trực tiếp.");
+			}
+			return {
+				sdp: data.sdp,
+				voice: typeof data.voice === "string" ? data.voice : undefined,
+				language: normalizeConversationLanguage(data.language),
+			};
+		},
+	)
+	.handler(({ data }) =>
+		getLiveService().start(data.sdp, data.voice, data.language),
+	);
 
 /** Ends a Phiên trực tiếp and flushes its last transcript segment. */
 export const endLiveSessionFn = createServerFn({ method: "POST" })

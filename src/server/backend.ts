@@ -7,10 +7,15 @@ import {
 	type UIMessageChunk,
 } from "ai";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
-import { anna } from "#/character/anna";
+import { personaForLanguage } from "#/character/anna";
 import type { Db } from "#/db";
 import { conversations, messages } from "#/db/schema";
 import type { MatchState } from "#/game/types";
+import {
+	type ConversationLanguage,
+	DEFAULT_CONVERSATION_LANGUAGE,
+	normalizeConversationLanguage,
+} from "#/lib/conversation-language";
 import { titleFrom } from "#/lib/conversation-title";
 import { speakableText } from "#/lib/speakable-text";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
@@ -36,9 +41,6 @@ export interface BackendDeps {
 /** Most model calls in one turn: tool calls plus the final answer. Stops a model that never stops calling tools. */
 export const MAX_STEPS_PER_TURN = 8;
 
-/** The language the player speaks, as an ISO 639-1 code for the STT service. */
-const PLAYER_LANGUAGE = "vi";
-
 export type ConversationSummary = typeof conversations.$inferSelect;
 
 export interface Conversation extends ConversationSummary {
@@ -58,6 +60,13 @@ export class ConversationNotFoundError extends Error {
 	constructor(id: string) {
 		super(`Không tìm thấy Cuộc trò chuyện ${id}`);
 		this.name = "ConversationNotFoundError";
+	}
+}
+
+export class ConversationLanguageLockedError extends Error {
+	constructor() {
+		super("Không thể đổi ngôn ngữ sau khi đã bắt đầu Cuộc trò chuyện.");
+		this.name = "ConversationLanguageLockedError";
 	}
 }
 
@@ -141,17 +150,53 @@ export function createBackend({
 				.orderBy(desc(conversations.updatedAt), desc(sql`rowid`));
 		},
 
-		async createConversation(): Promise<ConversationSummary> {
+		async createConversation(
+			language: ConversationLanguage = DEFAULT_CONVERSATION_LANGUAGE,
+		): Promise<ConversationSummary> {
 			const createdAt = now();
 			const conversation = {
 				id: crypto.randomUUID(),
 				title: null,
 				mode: "chat" as const,
+				language: normalizeConversationLanguage(language),
 				createdAt,
 				updatedAt: createdAt,
 			};
 			await db.insert(conversations).values(conversation);
 			return conversation;
+		},
+
+		/**
+		 * Đặt ngôn ngữ cho Cuộc trò chuyện trước tin nhắn đầu tiên.
+		 * Từ chối nếu Cuộc trò chuyện đã có tin nhắn và ngôn ngữ mới khác ngôn ngữ đã khóa.
+		 */
+		async setConversationLanguage(
+			conversationId: string,
+			language: ConversationLanguage,
+		): Promise<ConversationSummary> {
+			const conversation = await db.query.conversations.findFirst({
+				where: eq(conversations.id, conversationId),
+			});
+			if (!conversation) throw new ConversationNotFoundError(conversationId);
+
+			const nextLanguage = normalizeConversationLanguage(language);
+			if (conversation.language === nextLanguage) return conversation;
+
+			const firstMessage = await db
+				.select({ id: messages.id })
+				.from(messages)
+				.where(eq(messages.conversationId, conversationId))
+				.limit(1);
+			if (firstMessage.length > 0) {
+				throw new ConversationLanguageLockedError();
+			}
+
+			const updatedAt = now();
+			await db
+				.update(conversations)
+				.set({ language: nextLanguage, updatedAt })
+				.where(eq(conversations.id, conversationId));
+			return { ...conversation, language: nextLanguage, updatedAt };
 		},
 
 		/**
@@ -177,7 +222,7 @@ export function createBackend({
 
 			const result = streamText({
 				model,
-				system: anna.persona,
+				system: personaForLanguage(conversation.language),
 				messages: await convertToModelMessages(history, { tools }),
 				tools,
 				stopWhen: isStepCount(MAX_STEPS_PER_TURN),
@@ -210,10 +255,16 @@ export function createBackend({
 		 * never read out; `null` when nothing is left to say, and the TTS service is not called.
 		 * `provider` is the player's pick; the default one reads when it is missing or unusable.
 		 */
-		async speak(text: string, provider?: string | null): Promise<Blob | null> {
+		async speak(
+			text: string,
+			provider?: string | null,
+			language?: ConversationLanguage | null,
+		): Promise<Blob | null> {
 			const spoken = speakableText(text);
 			if (!spoken) return null;
-			return tts.pick(provider).synthesize(spoken);
+			return tts.pick(provider).synthesize(spoken, {
+				language: normalizeConversationLanguage(language),
+			});
 		},
 
 		/**
@@ -221,10 +272,14 @@ export function createBackend({
 		 * recognised: the client decides what to do about it. `provider` is the player's pick; the
 		 * default one listens when it is missing or unusable.
 		 */
-		async transcribe(audio: Blob, provider?: string | null): Promise<string> {
-			const text = await stt
-				.pick(provider)
-				.transcribe(audio, { language: PLAYER_LANGUAGE });
+		async transcribe(
+			audio: Blob,
+			provider?: string | null,
+			language?: ConversationLanguage | null,
+		): Promise<string> {
+			const text = await stt.pick(provider).transcribe(audio, {
+				language: normalizeConversationLanguage(language),
+			});
 			return text.trim();
 		},
 

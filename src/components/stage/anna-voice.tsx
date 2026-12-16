@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useRef, useState } from "react";
+import type { ConversationLanguage } from "#/lib/conversation-language";
 import { speakableText } from "#/lib/speakable-text";
 import { speechProviderHeader } from "#/lib/speech-preferences";
 import type { VoiceLevelSource } from "./lip-sync";
@@ -13,7 +14,7 @@ export interface AnnaVoice {
 	 * Starts reading a new reply aloud, cutting off whatever Lan was saying. Give the reply its
 	 * sentences as they become whole. Failures only log: the text is already on screen.
 	 */
-	startReply(): SpokenReply;
+	startReply(options?: { language?: ConversationLanguage }): SpokenReply;
 }
 
 /** One reply as Lan reads it aloud. */
@@ -64,13 +65,16 @@ export function useAnnaVoiceController(): {
 		setSpeakingText(null);
 	}
 
-	function startReply(): SpokenReply {
+	function startReply(options?: {
+		language?: ConversationLanguage;
+	}): SpokenReply {
 		silence();
 		// Unmuting halfway through does not pick this reply up: only the next one is read.
 		if (mutedRef.current) return { say() {}, stop() {} };
 
+		const language = options?.language;
 		const queue: SpeechQueue = createSpeechQueue<AudioBuffer>({
-			synthesize: fetchVoice,
+			synthesize: (text, signal) => fetchVoice(text, signal, language),
 			async play(audio, signal, text) {
 				const playback = await playVoice(audio);
 				if (signal.aborted) {
@@ -121,6 +125,7 @@ export function useAnnaVoiceController(): {
 async function fetchVoice(
 	text: string,
 	signal: AbortSignal,
+	language?: ConversationLanguage,
 ): Promise<AudioBuffer | null> {
 	const response = await fetch("/api/speak", {
 		method: "POST",
@@ -128,7 +133,7 @@ async function fetchVoice(
 			"Content-Type": "application/json",
 			...speechProviderHeader("tts"),
 		},
-		body: JSON.stringify({ text }),
+		body: JSON.stringify(language ? { text, language } : { text }),
 		signal,
 	});
 	if (response.status === 204) return null; // Nothing to say once markdown is gone.

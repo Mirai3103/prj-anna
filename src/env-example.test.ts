@@ -42,9 +42,11 @@ describe(".env.example", () => {
 				"GEMINI_STT_MODEL",
 				"OPENAI_STT_API_KEY",
 				"FPT_STT_API_KEY",
+				"VIENEU_ENGLISH_VOICE_ID",
 				"DATABASE_URL",
 			]),
 		);
+		expect(keys.get("VIENEU_ENGLISH_VOICE_ID")).toBe("emily");
 	});
 
 	it("không chứa giá trị bí mật nào", () => {
