@@ -390,17 +390,17 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			}),
 		);
 
-		// Tile 12 is "Cổng Tò Vò Lý Sơn" (theme: "Biển đảo"), easy question in catalog is q-easy-4.
+		// Tile 12 is "Cổng Tò Vò Lý Sơn" (topic: "Cổng Tò Vò"), easy question in catalog is dt-cong-to-vo-easy.
 		expect(findToolOutput(chunks, "c-draw-theme")).toMatchObject({
 			output: {
 				ok: true,
 				tile: 12,
 				tileName: "Cổng Tò Vò Lý Sơn",
-				theme: "Biển đảo",
+				theme: "Di tích",
 				themeMatched: true,
 				difficulty: "easy",
 				reward: 1,
-				questionId: "q-easy-4",
+				questionId: "dt-cong-to-vo-easy",
 				warnings: [],
 			},
 		});
@@ -414,12 +414,12 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			},
 		});
 
-		// Omitting difficulty for stuck Vy auto-picks the only remaining difficulty ("hard") on theme "Di sản".
+		// Omitting difficulty for stuck Vy auto-picks the only remaining difficulty ("hard") on "Chùa Thiên Ấn" ("Di tích").
 		expect(findToolOutput(chunks, "c-draw-auto")).toMatchObject({
 			output: {
 				ok: true,
 				tile: 3,
-				theme: "Di sản",
+				theme: "Di tích",
 				themeMatched: true,
 				difficulty: "hard",
 				reward: 3,
@@ -452,8 +452,8 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 						tile: 4,
 						difficulty: "hard",
 						question:
-							"cay cau day vang hien dai bac qua cua bien song tra khuc noi xa tinh khe va nghia phu ten la gi",
-						playerAnswer: "Cầu Cổ Lũy",
+							"vao thoi chua nguyen o dang trong vi chua nao da ban bien ngach sac tu thien an tu cho ngoi chua",
+						playerAnswer: "Chúa Nguyễn Phúc Chu",
 						correct: true,
 					}),
 				},
@@ -512,8 +512,8 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 					passedStart: false,
 				},
 				catalogMatch: {
-					id: "q-hard-4",
-					answer: "Cầu Cổ Lũy",
+					id: "dt-chua-thien-an-hard",
+					answer: "Chúa Nguyễn Phúc Chu.",
 				},
 				purchaseOption: {
 					tile: 4,
@@ -579,11 +579,11 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			player: "Minh",
 			tile: 4,
 			difficulty: "hard",
-			playerAnswer: "Cầu Cổ Lũy",
+			playerAnswer: "Chúa Nguyễn Phúc Chu",
 			correct: true,
 			stealer: null,
 		});
-		expect(loaded?.match?.qaHistory[0]?.explanation).toContain("Cầu Cổ Lũy");
+		expect(loaded?.match?.qaHistory[0]?.explanation).toContain("Sắc tứ");
 		expect(loaded?.match?.qaHistory[1]).toMatchObject({
 			player: "Minh",
 			tile: 33,
@@ -885,13 +885,13 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 						tile: 6,
 						difficulty: "easy",
 						question:
-							"Bãi biển nổi tiếng nằm gần thành phố Quảng Ngãi, có rừng dương xanh và bờ cát mịn là biển nào?",
-						playerAnswer: "Biển Mỹ Khê",
+							"Vụ thảm sát Sơn Mỹ xảy ra tại xã nào của tỉnh Quảng Ngãi?",
+						playerAnswer: "Xã Tịnh Khê",
 						correct: true,
 					}),
 				},
 				{
-					// Draw easy question on Tile 6 ("Du lịch biển") — q-easy-7 was already asked above, so it must pick another unused easy question!
+					// Draw easy question on Tile 6 — dt-son-my-easy was already asked above, so it must pick another unused easy question!
 					stream: toolCallStream("c-draw-next", "draw_question", {
 						player: "Minh",
 						tile: 6,
@@ -960,7 +960,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 						shortfall: 0,
 					},
 				},
-				catalogMatch: { id: "q-easy-7" },
+				catalogMatch: { id: "dt-son-my-easy" },
 				purchaseOption: {
 					tile: 6,
 					unowned: false,
@@ -974,7 +974,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			| { output?: { ok: boolean; questionId: string } }
 			| undefined;
 		expect(drawNext?.output?.ok).toBe(true);
-		expect(drawNext?.output?.questionId).not.toBe("q-easy-7");
+		expect(drawNext?.output?.questionId).not.toBe("dt-son-my-easy");
 
 		const loaded = await backend.getConversation(id);
 		// Minh: 5 + 1 (Tile 0) - 2 (rent) + 1 (easy) = 5; Vy: 0 + 2 (rent) = 2, debt = 9 (still active!).

@@ -58,6 +58,8 @@ export type BoardTile =
 export interface QuestionEntry {
 	id: string;
 	theme: string;
+	topic?: string;
+	imageUrl?: string;
 	difficulty: QuestionDifficulty;
 	question: string;
 	answer: string;

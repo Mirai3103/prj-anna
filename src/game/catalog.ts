@@ -1,3 +1,4 @@
+import { QUESTION_BANK } from "./question-bank";
 import type {
 	BoardTile,
 	ChallengeCard,
@@ -8,6 +9,8 @@ import type {
 	SupportCardEffect,
 	SupportCardEntry,
 } from "./types";
+
+export { QUESTION_BANK };
 
 export const BOARD_SIZE = 40;
 export const START_TILE = 0;
@@ -122,257 +125,6 @@ export function getTile(index: number): BoardTile | undefined {
 	}
 	return BOARD_TILES[index];
 }
-
-/**
- * Bộ câu hỏi mẫu 3 mức Dễ / Vừa / Khó về di sản, lịch sử, văn hóa và ẩm thực Quảng Ngãi.
- * Tách riêng khỏi rule engine để dễ thay thế bằng ngân hàng câu hỏi chính thức.
- */
-export const QUESTION_BANK: readonly QuestionEntry[] = [
-	// Mức Dễ (easy — thưởng 1 tỏi)
-	{
-		id: "q-easy-1",
-		theme: "Danh thắng",
-		difficulty: "easy",
-		question:
-			"Biểu tượng thiên nhiên nổi tiếng gắn liền với Quảng Ngãi gồm ngọn núi nào và dòng sông nào?",
-		answer: "Núi Thiên Ấn và sông Trà Khúc",
-		explanation:
-			"Núi Thiên Ấn nằm bên bờ bắc sông Trà Khúc, tạo nên cảnh quan Núi Ấn Sông Trà được xem là biểu tượng của đất Quảng Ngãi.",
-	},
-	{
-		id: "q-easy-2",
-		theme: "Đặc sản",
-		difficulty: "easy",
-		question: "Huyện đảo nào của Quảng Ngãi được mệnh danh là vương quốc tỏi?",
-		answer: "Huyện đảo Lý Sơn",
-		explanation:
-			"Tỏi Lý Sơn trồng trên đất cát san hô pha đất bazan núi lửa nên có hương thơm dịu, vị cay thanh rất đặc trưng.",
-	},
-	{
-		id: "q-easy-3",
-		theme: "Ẩm thực",
-		difficulty: "easy",
-		question:
-			"Món đặc sản cá bống kho tiêu nổi tiếng của Quảng Ngãi gắn với tên con sông nào?",
-		answer: "Sông Trà Khúc",
-		explanation:
-			"Cá bống sông Trà có thịt săn chắc, kho tiêu mặn ngọt ăn với cơm nóng là món ngon trứ danh của người dân xứ Quảng.",
-	},
-	{
-		id: "q-easy-4",
-		theme: "Biển đảo",
-		difficulty: "easy",
-		question:
-			"Cổng đá tự nhiên hình vòm do nham thạch núi lửa tạo nên ở Lý Sơn có tên gọi dân gian là gì?",
-		answer: "Cổng Tò Vò",
-		explanation:
-			"Cổng Tò Vò nằm ở đảo Lớn Lý Sơn, hình thành từ dung nham núi lửa gặp nước biển đông cứng tạo thành vòm đá độc đáo.",
-	},
-	{
-		id: "q-easy-5",
-		theme: "Di sản",
-		difficulty: "easy",
-		question:
-			"Ngôi cổ tự nổi tiếng tọa lạc trên đỉnh núi Thiên Ấn có tên là gì?",
-		answer: "Chùa Thiên Ấn",
-		explanation:
-			"Chùa Thiên Ấn được xây dựng từ cuối thế kỷ mười bảy, là danh thắng tâm linh nổi tiếng bậc nhất của Quảng Ngãi.",
-	},
-	{
-		id: "q-easy-6",
-		theme: "Ẩm thực",
-		difficulty: "easy",
-		question:
-			"Món kẹo truyền thống trong suốt, giòn tan rắc mè và đậu phộng của Quảng Ngãi gọi là gì?",
-		answer: "Kẹo gương",
-		explanation:
-			"Kẹo gương Quảng Ngãi có màu vàng trong như tấm gương mỏng, vị ngọt thanh và giòn rụm, thường dùng kèm trà nóng.",
-	},
-	{
-		id: "q-easy-7",
-		theme: "Du lịch biển",
-		difficulty: "easy",
-		question:
-			"Bãi biển nổi tiếng nằm gần thành phố Quảng Ngãi, có rừng dương xanh và bờ cát mịn là biển nào?",
-		answer: "Biển Mỹ Khê",
-		explanation:
-			"Biển Mỹ Khê thuộc xã Tịnh Khê với bờ cát cong thoai thoải, sóng êm và rừng dương chắn gió rất thơ mộng.",
-	},
-	{
-		id: "q-easy-8",
-		theme: "Văn hóa",
-		difficulty: "easy",
-		question:
-			"Nghề làm muối lâu đời ở cực nam tỉnh Quảng Ngãi gắn với vùng đất nào?",
-		answer: "Sa Huỳnh",
-		explanation:
-			"Đồng muối Sa Huỳnh là vựa muối lớn ở miền Trung, tạo nên những ô ruộng muối óng ánh nổi tiếng của Quảng Ngãi.",
-	},
-
-	// Mức Vừa (medium — thưởng 2 tỏi)
-	{
-		id: "q-med-1",
-		theme: "Lịch sử",
-		difficulty: "medium",
-		question:
-			"Đội dân binh xưa xuất phát từ Lý Sơn ra khẳng định chủ quyền biển đảo ở Hoàng Sa có tên là gì?",
-		answer: "Hải đội Hoàng Sa",
-		explanation:
-			"Hải đội Hoàng Sa được lập từ thời chúa Nguyễn để đo đạc hải trình, dựng mốc chủ quyền và bảo vệ vùng biển Hoàng Sa.",
-	},
-	{
-		id: "q-med-2",
-		theme: "Di sản",
-		difficulty: "medium",
-		question:
-			"Nền văn hóa khảo cổ thời đại đồ sắt nổi tiếng phát hiện đầu tiên tại Quảng Ngãi năm 1909 là gì?",
-		answer: "Văn hóa Sa Huỳnh",
-		explanation:
-			"Văn hóa Sa Huỳnh nổi tiếng với tục táng mộ chum gốm cùng nhiều trang sức đá mã não, thủy tinh tinh xảo.",
-	},
-	{
-		id: "q-med-3",
-		theme: "Lịch sử",
-		difficulty: "medium",
-		question:
-			"Cuộc khởi nghĩa vũ trang nổi tiếng nổ ra ngày 11 tháng 3 năm 1945 tại miền núi Quảng Ngãi là khởi nghĩa nào?",
-		answer: "Khởi nghĩa Ba Tơ",
-		explanation:
-			"Khởi nghĩa Ba Tơ thắng lợi đã thành lập Đội du kích Ba Tơ, lực lượng tiền thân quan trọng của lực lượng vũ trang Khu năm.",
-	},
-	{
-		id: "q-med-4",
-		theme: "Lịch sử",
-		difficulty: "medium",
-		question:
-			"Nữ bác sĩ liệt sĩ gắn với cuốn nhật ký nổi tiếng và bệnh xá tại Đức Phổ, Quảng Ngãi là ai?",
-		answer: "Bác sĩ Đặng Thùy Trâm",
-		explanation:
-			"Bác sĩ Đặng Thùy Trâm công tác tại bệnh xá Đức Phổ trong kháng chiến chống Mỹ và để lại cuốn nhật ký đầy xúc động.",
-	},
-	{
-		id: "q-med-5",
-		theme: "Biển đảo",
-		difficulty: "medium",
-		question:
-			"Ngọn núi lửa đã tắt cao nhất trên đảo Lớn Lý Sơn có hồ nước ngọt trên miệng núi tên là gì?",
-		answer: "Núi Thới Lới",
-		explanation:
-			"Đỉnh Thới Lới cao khoảng một trăm bảy mươi mét, nơi có cột cờ Tổ quốc và hồ chứa nước ngọt quý giá cho người dân đảo.",
-	},
-	{
-		id: "q-med-6",
-		theme: "Làng nghề",
-		difficulty: "medium",
-		question:
-			"Làng nghề làm gốm thủ công truyền thống lâu đời ở huyện Bình Sơn, Quảng Ngãi có tên là gì?",
-		answer: "Làng gốm Mỹ Thiện",
-		explanation:
-			"Làng gốm Mỹ Thiện ở thị trấn Châu Ổ nổi tiếng với kỹ thuật vuốt bàn xoay thủ công và men gốm mộc mạc truyền thống.",
-	},
-	{
-		id: "q-med-7",
-		theme: "Kinh tế",
-		difficulty: "medium",
-		question:
-			"Nhà máy lọc dầu đầu tiên của Việt Nam được xây dựng tại khu kinh tế nào của Quảng Ngãi?",
-		answer: "Khu kinh tế Dung Quất",
-		explanation:
-			"Nhà máy lọc dầu Dung Quất nằm ở huyện Bình Sơn, đánh dấu bước ngoặt quan trọng của ngành công nghiệp lọc hóa dầu Việt Nam.",
-	},
-	{
-		id: "q-med-8",
-		theme: "Ẩm thực",
-		difficulty: "medium",
-		question:
-			"Món don đặc sản dân dã của Quảng Ngãi được chế biến chủ yếu từ loài nhuyễn thể sống ở đâu?",
-		answer: "Sông Trà Khúc và sông Vệ",
-		explanation:
-			"Con don nhỏ như hến sinh sống ở vùng nước lợ cuối sông Trà Khúc và sông Vệ, nấu nước ngọt thanh ăn cùng bánh tráng nướng.",
-	},
-
-	// Mức Khó (hard — thưởng 3 tỏi)
-	{
-		id: "q-hard-1",
-		theme: "Di sản",
-		difficulty: "hard",
-		question:
-			"Di tích quốc gia đặc biệt Văn hóa Sa Huỳnh gắn liền với đầm nước ngọt tự nhiên nổi tiếng nào?",
-		answer: "Đầm An Khê",
-		explanation:
-			"Đầm An Khê ở thị xã Đức Phổ là không gian sinh tồn quan trọng của cư dân văn hóa Sa Huỳnh cổ cách đây hàng nghìn năm.",
-	},
-	{
-		id: "q-hard-2",
-		theme: "Văn hóa",
-		difficulty: "hard",
-		question:
-			"Lễ cúng truyền thống vào tháng hai âm lịch hàng năm ở Lý Sơn để tưởng nhớ các hùng binh đi biển gọi là gì?",
-		answer: "Lễ Khao lề thế lính Hoàng Sa",
-		explanation:
-			"Lễ Khao lề thế lính Hoàng Sa là di sản văn hóa phi vật thể quốc gia, tái hiện nghi lễ tiễn các đội dân binh ra quần đảo Hoàng Sa xưa.",
-	},
-	{
-		id: "q-hard-3",
-		theme: "Lịch sử",
-		difficulty: "hard",
-		question:
-			"Nhà chí sĩ yêu nước nổi tiếng của Quảng Ngãi có phần mộ yên nghỉ ngay trên đỉnh núi Thiên Ấn là ai?",
-		answer: "Cụ Huỳnh Thúc Kháng",
-		explanation:
-			"Cụ Huỳnh Thúc Kháng từng giữ chức Quyền Chủ tịch nước năm 1946 và yên nghỉ trên đỉnh núi Thiên Ấn theo di nguyện của cụ.",
-	},
-	{
-		id: "q-hard-4",
-		theme: "Địa danh",
-		difficulty: "hard",
-		question:
-			"Cây cầu dây văng hiện đại bắc qua cửa biển sông Trà Khúc nối xã Tịnh Khê và Nghĩa Phú tên là gì?",
-		answer: "Cầu Cổ Lũy",
-		explanation:
-			"Cầu Cổ Lũy mang tên thắng cảnh Cổ Lũy cô thôn xưa, là cầu dây văng đầu tiên của tỉnh Quảng Ngãi nối tuyến đường ven biển.",
-	},
-	{
-		id: "q-hard-5",
-		theme: "Sinh thái",
-		difficulty: "hard",
-		question:
-			"Ngọn thác nước cao hơn bốn mươi mét nằm giữa núi rừng huyện Minh Long, Quảng Ngãi có tên là gì?",
-		answer: "Thác Trắng Minh Long",
-		explanation:
-			"Thác Trắng Minh Long đổ xuống hồ nước xanh ngọc quanh năm mát lạnh, là điểm du lịch sinh thái nổi tiếng ở vùng cao Quảng Ngãi.",
-	},
-	{
-		id: "q-hard-6",
-		theme: "Di sản",
-		difficulty: "hard",
-		question:
-			"Ngôi chùa ở Lý Sơn có tên chữ là Thiên Khổng Thạch Tự, nằm sâu trong hang đá tự nhiên sát biển là chùa nào?",
-		answer: "Chùa Hang",
-		explanation:
-			"Chùa Hang nằm trong hang đá lớn dưới chân núi Thới Lới, được sóng biển bào mòn hàng triệu năm tạo nên không gian linh thiêng.",
-	},
-	{
-		id: "q-hard-7",
-		theme: "Ẩm thực",
-		difficulty: "hard",
-		question:
-			"Mạch nha Mộ Đức nổi tiếng của Quảng Ngãi được ủ lên men tự nhiên từ hai nguyên liệu chính nào?",
-		answer: "Mầm lúa và gạo nếp",
-		explanation:
-			"Mạch nha truyền thống làm từ nếp nấu chín ủ với mầm lúa non phơi khô, tạo vị ngọt dịu tự nhiên không cần dùng đường tinh luyện.",
-	},
-	{
-		id: "q-hard-8",
-		theme: "Biển đảo",
-		difficulty: "hard",
-		question:
-			"Đảo Bé thuộc huyện đảo Lý Sơn còn có tên gọi hành chính quen thuộc là xã đảo nào?",
-		answer: "Đảo An Bình",
-		explanation:
-			"Đảo Bé An Bình nổi tiếng với bãi Sau nước trong vắt, ghềnh đá bazan và những rạn san hô gần bờ rất đẹp.",
-	},
-];
 
 /** Bộ thẻ Thử thách mẫu (tạm mock, dễ thay bằng thẻ thật sau). */
 export const CHALLENGE_DECK: readonly ChallengeCard[] = [
@@ -519,15 +271,79 @@ export function findCatalogQuestion(
 	return best?.entry ?? null;
 }
 
-/** Bốc một câu hỏi mẫu theo độ khó (ưu tiên đúng chủ đề ô và chưa từng xuất hiện trong Ván chơi). */
+const TILE_THEME_CATEGORY_ALIASES: Record<string, readonly string[]> = {
+	"di tich": ["di tich"],
+	"dac san": ["dac san"],
+	"van hoa": ["van hoa"],
+	"di san": ["di tich", "van hoa"],
+	"lich su": ["di tich"],
+	"bien dao": ["di tich", "van hoa", "dac san"],
+	"khao co": ["di tich", "van hoa"],
+	"danh thang": ["di tich"],
+	"dia danh": ["di tich"],
+	"am thuc": ["dac san"],
+	"lang nghe": ["van hoa"],
+};
+
+const TILE_NAME_TOPIC_ALIASES: Record<string, readonly string[]> = {
+	"cong to vo ly son": ["cong to vo"],
+	"khu di tich khoi nghia ba to": ["di tich khoi nghia ba to"],
+	"nha trung bay hai doi hoang sa": ["le khao le the linh hoang sa"],
+	"van hoa sa huynh": [
+		"di tich van hoa sa huynh",
+		"tuc chon nguoi chet trong chum van hoa sa huynh",
+	],
+	"bai bien sa huynh": ["di tich van hoa sa huynh"],
+	"dam an khe": ["di tich van hoa sa huynh"],
+	"lang gom my thien": ["nghe lam gom co my thien"],
+	"am thuc ca bong song tra": ["ca bong song tra"],
+	"vuong quoc toi ly son": ["toi co don ly son"],
+};
+
+function matchesTileTopic(entry: QuestionEntry, tileName?: string): boolean {
+	if (!tileName || !entry.topic) return false;
+	const normTile = normalizeVietnamese(tileName);
+	const normTopic = normalizeVietnamese(entry.topic);
+	if (!normTile || !normTopic) return false;
+	if (normTile === normTopic) return true;
+	const aliases = TILE_NAME_TOPIC_ALIASES[normTile];
+	if (aliases?.includes(normTopic)) return true;
+	return (
+		normTopic.length >= 6 &&
+		(normTile.includes(normTopic) || normTopic.includes(normTile))
+	);
+}
+
+function matchesTheme(entry: QuestionEntry, theme?: string): boolean {
+	if (!theme) return false;
+	const normTheme = normalizeVietnamese(theme);
+	const normEntryTheme = normalizeVietnamese(entry.theme);
+	if (!normTheme) return false;
+	if (normEntryTheme === normTheme) return true;
+	const aliases = TILE_THEME_CATEGORY_ALIASES[normTheme];
+	return aliases ? aliases.includes(normEntryTheme) : false;
+}
+
+/** Kiểm tra câu hỏi có khớp tên ô (topic) hoặc chủ đề ô bàn cờ không. */
+export function isQuestionThemeMatch(
+	entry: QuestionEntry,
+	theme?: string,
+	tileName?: string,
+): boolean {
+	return matchesTileTopic(entry, tileName) || matchesTheme(entry, theme);
+}
+
+/** Bốc một câu hỏi theo độ khó (ưu tiên đúng chủ đề/địa danh ô và chưa từng xuất hiện trong Ván chơi). */
 export function drawCatalogQuestion({
 	difficulty,
 	theme,
+	tileName,
 	excludeQuestions = [],
 	random,
 }: {
 	difficulty: QuestionDifficulty;
 	theme?: string;
+	tileName?: string;
 	excludeQuestions?: readonly string[];
 	random: () => number;
 }): QuestionEntry | null {
@@ -535,13 +351,16 @@ export function drawCatalogQuestion({
 	if (byDifficulty.length === 0) return null;
 
 	const excluded = new Set(excludeQuestions.map(normalizeVietnamese));
-	const normalizedTheme = theme ? normalizeVietnamese(theme) : null;
-
-	const themeMatches = normalizedTheme
-		? byDifficulty.filter(
-				(q) => normalizeVietnamese(q.theme) === normalizedTheme,
-			)
+	const topicMatches = tileName
+		? byDifficulty.filter((q) => matchesTileTopic(q, tileName))
 		: [];
+	const themeMatches = theme
+		? byDifficulty.filter((q) => matchesTheme(q, theme))
+		: [];
+
+	const topicUnused = topicMatches.filter(
+		(q) => !excluded.has(normalizeVietnamese(q.question)),
+	);
 	const themeUnused = themeMatches.filter(
 		(q) => !excluded.has(normalizeVietnamese(q.question)),
 	);
@@ -550,13 +369,17 @@ export function drawCatalogQuestion({
 	);
 
 	const pool =
-		themeUnused.length > 0
-			? themeUnused
-			: anyUnused.length > 0
-				? anyUnused
-				: themeMatches.length > 0
-					? themeMatches
-					: byDifficulty;
+		topicUnused.length > 0
+			? topicUnused
+			: themeUnused.length > 0
+				? themeUnused
+				: anyUnused.length > 0
+					? anyUnused
+					: topicMatches.length > 0
+						? topicMatches
+						: themeMatches.length > 0
+							? themeMatches
+							: byDifficulty;
 
 	const index = Math.min(pool.length - 1, Math.floor(random() * pool.length));
 	return pool[index] ?? null;

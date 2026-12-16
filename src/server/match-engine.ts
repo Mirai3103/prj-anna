@@ -7,9 +7,9 @@ import {
 	drawCatalogQuestion,
 	findCatalogQuestion,
 	getTile,
+	isQuestionThemeMatch,
 	MAX_PLAYERS,
 	MIN_PLAYERS,
-	normalizeVietnamese,
 	QUESTION_REWARDS,
 	SCHOOL_TILE,
 	START_TILE,
@@ -426,6 +426,7 @@ export async function drawQuestion(
 	const drawn = drawCatalogQuestion({
 		difficulty,
 		theme: tileTheme,
+		tileName: tileName ?? undefined,
 		excludeQuestions,
 		random,
 	});
@@ -437,7 +438,7 @@ export async function drawQuestion(
 	}
 
 	const themeMatched = tileTheme
-		? normalizeVietnamese(drawn.theme) === normalizeVietnamese(tileTheme)
+		? isQuestionThemeMatch(drawn, tileTheme, tileName ?? undefined)
 		: true;
 
 	return {

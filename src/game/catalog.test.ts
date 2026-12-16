@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	BOARD_SIZE,
@@ -7,6 +9,7 @@ import {
 	findCatalogQuestion,
 	getTile,
 	inferSupportCardEffect,
+	isQuestionThemeMatch,
 	PROPERTY_ECONOMICS,
 	QUESTION_BANK,
 	QUESTION_REWARDS,
@@ -75,17 +78,80 @@ describe("bộ dữ liệu bản đồ 40 ô", () => {
 });
 
 describe("ngân hàng câu hỏi và bộ thẻ mẫu", () => {
-	it("có câu hỏi mẫu đủ 3 mức Dễ, Vừa, Khó kèm đáp án và giải thích ngắn", () => {
+	it("có đủ 81 câu hỏi thuộc 27 chủ đề (Di tích, Đặc sản, Văn hóa), mỗi chủ đề 3 mức Dễ, Vừa, Khó kèm đáp án và giải thích", () => {
 		expect(QUESTION_REWARDS).toEqual({ easy: 1, medium: 2, hard: 3 });
+		expect(QUESTION_BANK).toHaveLength(81);
+
+		const ids = new Set<string>();
+		const topicDifficulties = new Map<string, Set<string>>();
+		const themeCounts = new Map<string, number>();
+
+		for (const entry of QUESTION_BANK) {
+			expect(entry.id.trim().length).toBeGreaterThan(0);
+			expect(ids.has(entry.id)).toBe(false);
+			ids.add(entry.id);
+			expect(entry.theme.trim().length).toBeGreaterThan(0);
+			expect(entry.topic?.trim().length).toBeGreaterThan(0);
+			expect(entry.question.trim().length).toBeGreaterThan(0);
+			expect(entry.answer.trim().length).toBeGreaterThan(0);
+			expect(entry.explanation.trim().length).toBeGreaterThan(0);
+
+			themeCounts.set(entry.theme, (themeCounts.get(entry.theme) ?? 0) + 1);
+			const topicKey = `${entry.theme}:${entry.topic}`;
+			const diffs = topicDifficulties.get(topicKey) ?? new Set<string>();
+			diffs.add(entry.difficulty);
+			topicDifficulties.set(topicKey, diffs);
+		}
+
+		expect(Object.fromEntries(themeCounts)).toEqual({
+			"Di tích": 27,
+			"Đặc sản": 27,
+			"Văn hóa": 27,
+		});
+		expect(topicDifficulties.size).toBe(27);
+		for (const diffs of topicDifficulties.values()) {
+			expect(diffs).toEqual(new Set(["easy", "medium", "hard"]));
+		}
 
 		for (const difficulty of ["easy", "medium", "hard"] as const) {
-			const entries = QUESTION_BANK.filter((q) => q.difficulty === difficulty);
-			expect(entries.length).toBeGreaterThanOrEqual(6);
-			for (const entry of entries) {
-				expect(entry.question.trim().length).toBeGreaterThan(0);
-				expect(entry.answer.trim().length).toBeGreaterThan(0);
-				expect(entry.explanation.trim().length).toBeGreaterThan(0);
-			}
+			expect(
+				QUESTION_BANK.filter((q) => q.difficulty === difficulty),
+			).toHaveLength(27);
+		}
+	});
+
+	it("ưu tiên bốc đúng chủ đề theo tên ô bàn cờ và khớp nhóm chủ đề", () => {
+		const caBong = drawCatalogQuestion({
+			difficulty: "medium",
+			theme: "Ẩm thực",
+			tileName: "Ẩm thực Cá bống sông Trà",
+			random: () => 0,
+		});
+		expect(caBong?.id).toBe("ds-ca-bong-song-tra-medium");
+		expect(
+			caBong
+				? isQuestionThemeMatch(caBong, "Ẩm thực", "Ẩm thực Cá bống sông Trà")
+				: false,
+		).toBe(true);
+
+		const baTo = drawCatalogQuestion({
+			difficulty: "hard",
+			theme: "Lịch sử",
+			tileName: "Khu di tích Khởi nghĩa Ba Tơ",
+			random: () => 0,
+		});
+		expect(baTo?.id).toBe("dt-ba-to-hard");
+	});
+
+	it("mọi đường dẫn ảnh minh họa trong ngân hàng câu hỏi đều tồn tại trong thư mục public", () => {
+		const withImages = QUESTION_BANK.filter((entry) => entry.imageUrl);
+		expect(withImages).toHaveLength(78);
+
+		for (const entry of withImages) {
+			const relPath = entry.imageUrl?.replace(/^\//, "");
+			expect(relPath).toBeTruthy();
+			const absPath = resolve(process.cwd(), "public", relPath ?? "");
+			expect(existsSync(absPath), `Thiếu file ảnh: ${absPath}`).toBe(true);
 		}
 	});
 
