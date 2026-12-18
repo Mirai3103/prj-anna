@@ -26,6 +26,8 @@ export interface SpokenReply {
 	 * reply, so a late call cannot cut off a newer one.
 	 */
 	stop(): void;
+	/** Resolves once every sentence passed to `say` so far has finished playing or been stopped. */
+	whenDone(): Promise<void>;
 }
 
 /** Survives reloads within the browser tab, not across visits. */
@@ -70,7 +72,9 @@ export function useAnnaVoiceController(): {
 	}): SpokenReply {
 		silence();
 		// Unmuting halfway through does not pick this reply up: only the next one is read.
-		if (mutedRef.current) return { say() {}, stop() {} };
+		if (mutedRef.current) {
+			return { say() {}, stop() {}, whenDone: () => Promise.resolve() };
+		}
 
 		const language = options?.language;
 		const queue: SpeechQueue = createSpeechQueue<AudioBuffer>({
@@ -104,6 +108,7 @@ export function useAnnaVoiceController(): {
 				queue.cancel();
 				if (currentRef.current === queue) silence();
 			},
+			whenDone: () => queue.finish(),
 		};
 	}
 

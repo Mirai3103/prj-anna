@@ -22,6 +22,8 @@ export const CHALLENGE_STREAK_BONUS = 3;
 export const CHALLENGE_PENALTY = 3;
 export const SCHOOL_TUITION_COST = 5;
 export const MAX_WRONG_ANSWERS_BEFORE_SCHOOL = 2;
+/** Thời gian mở quyền cướp câu hỏi cho các Người chơi còn lại (ms). */
+export const STEAL_WINDOW_MS = 5_000;
 export const DEFAULT_STARTING_CASH = 0;
 export const DEFAULT_DURATION_MINUTES = 20;
 export const MIN_PLAYERS = 2;

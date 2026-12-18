@@ -51,3 +51,47 @@ export async function playVoice(buffer: AudioBuffer): Promise<VoicePlayback> {
 		stop: () => source.stop(),
 	};
 }
+
+/**
+ * Phát âm báo đếm ngược ngắn bằng Web Audio API (không cần file âm thanh ngoài).
+ * Im lặng an toàn nếu môi trường không có `AudioContext` hoặc trình duyệt chặn autoplay.
+ */
+export function playCountdownSound(kind: "tick" | "expired"): void {
+	if (typeof AudioContext === "undefined") return;
+	try {
+		const context = audioContext();
+		if (context.state === "suspended") {
+			void context.resume().catch(() => {});
+		}
+		const now = context.currentTime;
+		const oscillator = context.createOscillator();
+		const gain = context.createGain();
+		oscillator.type = kind === "tick" ? "triangle" : "sine";
+
+		if (kind === "tick") {
+			oscillator.frequency.setValueAtTime(880, now);
+			gain.gain.setValueAtTime(0.0001, now);
+			gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
+			gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+			oscillator.connect(gain).connect(context.destination);
+			oscillator.start(now);
+			oscillator.stop(now + 0.08);
+		} else {
+			oscillator.frequency.setValueAtTime(520, now);
+			oscillator.frequency.setValueAtTime(390, now + 0.11);
+			gain.gain.setValueAtTime(0.0001, now);
+			gain.gain.linearRampToValueAtTime(0.14, now + 0.012);
+			gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+			oscillator.connect(gain).connect(context.destination);
+			oscillator.start(now);
+			oscillator.stop(now + 0.3);
+		}
+
+		oscillator.addEventListener("ended", () => {
+			oscillator.disconnect();
+			gain.disconnect();
+		});
+	} catch {
+		// Bỏ qua lỗi âm thanh phụ để không ảnh hưởng luồng đếm ngược.
+	}
+}

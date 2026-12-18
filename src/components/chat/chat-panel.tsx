@@ -1,15 +1,22 @@
 import { useChat } from "@ai-sdk/react";
+import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport } from "ai";
 import {
 	type ChangeEvent,
 	type FormEvent,
 	type KeyboardEvent,
 	type ReactNode,
+	useCallback,
 	useEffect,
 	useRef,
 	useState,
 } from "react";
 import { mobileMenuTop, useMobileMenu } from "#/components/layout/mobile-menu";
+import {
+	type StealCountdownView,
+	useStealCountdownReporter,
+} from "#/components/match/steal-countdown";
+import { useStealCountdown } from "#/components/match/use-steal-countdown";
 import {
 	type AnnaVoice,
 	type SpokenReply,
@@ -31,9 +38,11 @@ import {
 	SpeakerOffIcon,
 } from "#/components/ui/icons";
 import { LanguageBadge, LanguagePicker } from "#/components/ui/language-picker";
+import type { ActiveStealState } from "#/game/types";
 import type { ConversationLanguage } from "#/lib/conversation-language";
 import { cx } from "#/lib/cx";
 import type { AnnaUIMessage } from "#/server/anna-tools";
+import { expireStealFn } from "#/server/match.functions";
 import { consumePendingFirstMessage } from "./pending-first-message";
 import { type PushToTalk, usePushToTalk } from "./push-to-talk";
 import { blocksOf, ToolSummaryCard } from "./tool-cards";
@@ -45,6 +54,8 @@ interface ChatPanelProps {
 	initialLanguage: ConversationLanguage;
 	/** Messages already saved in the Conversation, shown before anything new. */
 	initialMessages: AnnaUIMessage[];
+	/** Cơ hội cướp câu hỏi đang mở của Ván chơi hiện tại (nếu có), dùng để chạy đồng hồ 5 giây. */
+	activeSteal?: ActiveStealState | null;
 	/** Lưu lựa chọn ngôn ngữ trước tin nhắn đầu tiên lên server (khi Cuộc trò chuyện đã tồn tại). */
 	onLanguageChange?: (language: ConversationLanguage) => Promise<void>;
 	/** Khởi tạo Cuộc trò chuyện với ngôn ngữ đã chọn khi người chơi gửi tin đầu tiên ở màn nháp `/`. */
@@ -72,6 +83,7 @@ export function ChatPanel({
 	conversationId,
 	initialLanguage,
 	initialMessages,
+	activeSteal = null,
 	onLanguageChange,
 	onStartConversation,
 	onConversationChange,
@@ -91,25 +103,28 @@ export function ChatPanel({
 	const voice = useAnnaVoice();
 	const readAloud = useReadAloud(voice, language);
 	const reportStageQuestion = useStageQuestionReporter();
+	const reportStealCountdown = useStealCountdownReporter();
+	const expireSteal = useServerFn(expireStealFn);
 	const menu = useMobileMenu();
 	const showMessages = menu.view === "chat";
-	const { messages, sendMessage, regenerate, status } = useChat<AnnaUIMessage>({
-		id: conversationId ?? "draft",
-		messages: startingMessages,
-		transport: new DefaultChatTransport({
-			api: "/api/chat",
-			// The server keeps the Conversation, so only the newest message travels.
-			prepareSendMessagesRequest: ({ id, messages }) => ({
-				body: { id, message: messages.at(-1) },
+	const { messages, setMessages, sendMessage, regenerate, status } =
+		useChat<AnnaUIMessage>({
+			id: conversationId ?? "draft",
+			messages: startingMessages,
+			transport: new DefaultChatTransport({
+				api: "/api/chat",
+				// The server keeps the Conversation, so only the newest message travels.
+				prepareSendMessagesRequest: ({ id, messages }) => ({
+					body: { id, message: messages.at(-1) },
+				}),
 			}),
-		}),
-		onFinish: ({ message, isAbort, isDisconnect, isError }) => {
-			onConversationChange();
-			// A broken reply is shown as failed: Lan stops where she is and says nothing more of it.
-			if (isAbort || isDisconnect || isError) readAloud.stop();
-			else readAloud.read(message, { ended: true });
-		},
-	});
+			onFinish: ({ message, isAbort, isDisconnect, isError }) => {
+				onConversationChange();
+				// A broken reply is shown as failed: Lan stops where she is and says nothing more of it.
+				if (isAbort || isDisconnect || isError) readAloud.stop();
+				else readAloud.read(message, { ended: true });
+			},
+		});
 
 	// Dispatch the first message handed off from the draft `/` route right after mount.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fire once per newly created conversationId.
@@ -211,6 +226,40 @@ export function ChatPanel({
 		setSpoken(null);
 		void dispatchMessage(nextText);
 	}, [spoken, isReplying, savingLanguage]);
+
+	const handleExpireSteal = useCallback(
+		async ({ stealId }: { stealId?: string }) => {
+			if (!conversationId) return;
+			const result = await expireSteal({ data: { conversationId, stealId } });
+			if (result.closed) {
+				setMessages((prev) =>
+					prev.some((m) => m.id === result.message.id)
+						? prev
+						: [...prev, result.message],
+				);
+				readAloud.read(result.message, { ended: true });
+			}
+			onConversationChange();
+		},
+		[conversationId, expireSteal, onConversationChange, readAloud, setMessages],
+	);
+
+	const stealCountdown = useStealCountdown({
+		conversationId,
+		activeSteal,
+		isReplying,
+		isSpeaking: readAloud.isSpeaking,
+		isUserBusy:
+			talk.state !== "idle" || spoken !== null || input.trim().length > 0,
+		muted: voice.muted,
+		onExpire: handleExpireSteal,
+	});
+
+	useEffect(() => {
+		if (!reportStealCountdown) return;
+		reportStealCountdown(stealCountdown);
+		return () => reportStealCountdown(null);
+	}, [stealCountdown, reportStealCountdown]);
 
 	/** Asks for the failed reply again. Whatever Lan was still saying stops first. */
 	function retry() {
@@ -360,6 +409,14 @@ export function ChatPanel({
 			{/* With the messages hidden on a phone, a failed reply still needs saying. */}
 			{status === "error" && !showMessages && (
 				<ReplyFailed onRetry={retry} className="mx-3 mb-1 md:hidden" />
+			)}
+
+			{/* Trên điện thoại, hiện thanh đếm ngược cướp câu hỏi ngay trên ô nhập vì bảng Ván chơi nằm trong menu. */}
+			{stealCountdown && (
+				<StealCountdownPill
+					countdown={stealCountdown}
+					className="mx-3 mb-1 md:hidden"
+				/>
 			)}
 
 			{/* Always there, so screen readers announce a notice when it appears. */}
@@ -579,6 +636,62 @@ function MessageBubble({
 	);
 }
 
+function StealCountdownPill({
+	countdown,
+	className,
+}: {
+	countdown: StealCountdownView;
+	className?: string;
+}) {
+	const secondsLeft = Math.max(0, Math.ceil(countdown.remainingMs / 1000));
+	const progressPct = Math.max(
+		0,
+		Math.min(100, (countdown.remainingMs / countdown.totalMs) * 100),
+	);
+	const label =
+		countdown.phase === "waiting_speech"
+			? "⚡ Mở cướp · chờ Lan đọc xong…"
+			: countdown.phase === "expiring"
+				? "⚡ Đang công bố đáp án…"
+				: countdown.phase === "paused"
+					? "⚡ Mở cướp · tạm dừng"
+					: `⚡ Cướp câu hỏi · ${secondsLeft}s`;
+
+	return (
+		<output
+			className={cx(
+				"block animate-fade-in rounded-lg border border-complementary-300/80 bg-complementary-50/95 px-3 py-2 text-xs text-complementary-900 shadow-xs",
+				className,
+			)}
+		>
+			<div className="flex items-center justify-between gap-2">
+				<span className="font-semibold text-complementary-800 tabular-nums">
+					{label}
+				</span>
+				<button
+					type="button"
+					disabled={countdown.phase === "expiring"}
+					onClick={countdown.skip}
+					className="shrink-0 cursor-pointer font-semibold text-complementary-700 underline underline-offset-2 hover:text-complementary-900 disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					Hiện đáp án
+				</button>
+			</div>
+			<div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-complementary-200/80">
+				<div
+					className="h-full rounded-full bg-complementary-500 transition-[width] duration-100 ease-linear"
+					style={{ width: `${progressPct}%` }}
+				/>
+			</div>
+			{countdown.error && (
+				<p role="alert" className="mt-1 text-[11px] text-complementary-700">
+					{countdown.error}
+				</p>
+			)}
+		</output>
+	);
+}
+
 /**
  * Reads Lan's reply aloud while it streams: give `read` each snapshot of the reply, and every
  * sentence that has become whole goes to her voice. Only her words are read, never the tool call
@@ -590,30 +703,46 @@ function useReadAloud(voice: AnnaVoice, language: ConversationLanguage) {
 		sentences: SentenceReader;
 		spoken: SpokenReply;
 	} | null>(null);
+	const [isSpeaking, setIsSpeaking] = useState(false);
 	const languageRef = useRef(language);
 	languageRef.current = language;
+	const voiceRef = useRef(voice);
+	voiceRef.current = voice;
 
 	// Switching Conversations unmounts the chat panel, and Lan stops mid-reply.
 	useEffect(() => () => readingRef.current?.spoken.stop(), []);
 
-	return {
-		read(reply: AnnaUIMessage, { ended = false } = {}) {
-			let reading = readingRef.current;
-			if (reading?.messageId !== reply.id) {
-				reading = {
-					messageId: reply.id,
-					sentences: createSentenceReader(),
-					spoken: voice.startReply({ language: languageRef.current }),
-				};
-				readingRef.current = reading;
+	const read = useCallback((reply: AnnaUIMessage, { ended = false } = {}) => {
+		let reading = readingRef.current;
+		if (reading?.messageId !== reply.id) {
+			reading = {
+				messageId: reply.id,
+				sentences: createSentenceReader(),
+				spoken: voiceRef.current.startReply({ language: languageRef.current }),
+			};
+			readingRef.current = reading;
+			if (!voiceRef.current.muted) {
+				setIsSpeaking(true);
 			}
-			for (const sentence of reading.sentences.read(reply.parts, { ended })) {
-				reading.spoken.say(sentence);
-			}
-		},
-		/** Lan stops reading the current reply, and says nothing more of it. */
-		stop() {
-			readingRef.current?.spoken.stop();
-		},
-	};
+		}
+		for (const sentence of reading.sentences.read(reply.parts, { ended })) {
+			reading.spoken.say(sentence);
+		}
+		if (ended) {
+			const messageId = reply.id;
+			void reading.spoken.whenDone().then(() => {
+				if (readingRef.current?.messageId === messageId) {
+					setIsSpeaking(false);
+				}
+			});
+		}
+	}, []);
+
+	/** Lan stops reading the current reply, and says nothing more of it. */
+	const stop = useCallback(() => {
+		readingRef.current?.spoken.stop();
+		setIsSpeaking(false);
+	}, []);
+
+	return { read, stop, isSpeaking };
 }

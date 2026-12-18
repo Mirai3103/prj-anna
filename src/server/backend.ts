@@ -19,11 +19,13 @@ import {
 import { titleFrom } from "#/lib/conversation-title";
 import { speakableText } from "#/lib/speakable-text";
 import { type AnnaUIMessage, createAnnaTools } from "./anna-tools";
+import { expireSteal } from "./match-engine";
 import { loadMatch } from "./match-store";
 import { pauseMatchTimer, resumeMatchTimer } from "./match-timer";
 import type { SpeechServices } from "./speech/speech-services";
 import type { SpeechToText } from "./speech/speech-to-text";
 import type { TextToSpeech } from "./speech/text-to-speech";
+import { buildStealExpiredAnnouncement } from "./steal-announcement";
 
 export interface BackendDeps {
 	model: LanguageModel;
@@ -299,6 +301,53 @@ export function createBackend({
 		/** Tiếp tục chạy đồng hồ Ván chơi đang tạm dừng tính từ mốc thời gian hiện tại. */
 		resumeMatchTimer(conversationId: string): Promise<MatchState | null> {
 			return resumeMatchTimer(db, conversationId, now());
+		},
+
+		/**
+		 * Đóng cơ hội cướp câu hỏi khi hết 5 giây (hoặc bỏ qua), lưu tin nhắn công bố đáp án của Lan
+		 * vào lịch sử để các lượt sau vẫn giữ ngữ cảnh.
+		 */
+		async expireSteal(
+			conversationId: string,
+			stealId?: string,
+		): Promise<
+			| { closed: false; match: MatchState | null; message: null }
+			| {
+					closed: true;
+					match: MatchState;
+					message: AnnaUIMessage;
+					announcement: string;
+			  }
+		> {
+			const result = await expireSteal(db, conversationId, { stealId }, now());
+			if (!result.closed) {
+				return { closed: false, match: result.match, message: null };
+			}
+			const conversation = await db.query.conversations.findFirst({
+				where: eq(conversations.id, conversationId),
+				columns: { language: true },
+			});
+			const language = normalizeConversationLanguage(conversation?.language);
+			const announcement = buildStealExpiredAnnouncement({
+				answer: result.answer,
+				explanation: result.explanation,
+				language,
+				random,
+			});
+			const message: AnnaUIMessage = {
+				id: crypto.randomUUID(),
+				role: "assistant",
+				parts: [{ type: "text", text: announcement }],
+			};
+			if (conversation) {
+				await saveMessage(conversationId, message);
+			}
+			return {
+				closed: true,
+				match: result.match,
+				message,
+				announcement,
+			};
 		},
 	};
 }

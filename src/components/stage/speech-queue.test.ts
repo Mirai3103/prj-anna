@@ -168,4 +168,33 @@ describe("createSpeechQueue", () => {
 		expect(playedTexts).toEqual(["Một.", "Ba."]);
 		warn.mockRestore();
 	});
+
+	it("finish chờ toàn bộ câu đã xếp hàng phát xong và hoàn tất ngay khi cancel", async () => {
+		const { queue, arrive, finishPlaying } = setup();
+		queue.add("Một.");
+		queue.add("Hai.");
+
+		let done = false;
+		const finished = queue.finish().then(() => {
+			done = true;
+		});
+		await settle();
+		expect(done).toBe(false);
+
+		await arrive("Một.");
+		await arrive("Hai.");
+		await finishPlaying();
+		await settle();
+		expect(done).toBe(false);
+
+		await finishPlaying();
+		await finished;
+		expect(done).toBe(true);
+
+		const cancelled = setup();
+		cancelled.queue.add("Đang chờ.");
+		const cancelDone = cancelled.queue.finish();
+		cancelled.queue.cancel();
+		await cancelDone;
+	});
 });

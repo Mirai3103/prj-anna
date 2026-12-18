@@ -37,6 +37,11 @@ function ConversationPage() {
 			conversationId={conversation.id}
 			initialLanguage={conversation.language}
 			initialMessages={conversation.messages}
+			activeSteal={
+				conversation.match?.status === "active"
+					? conversation.match.activeSteal
+					: null
+			}
 			onLanguageChange={handleLanguageChange}
 			// A saved turn can retitle/reorder the Conversation and mutate Match state for the live HUD.
 			onConversationChange={() =>

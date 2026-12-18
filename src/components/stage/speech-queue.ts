@@ -23,6 +23,8 @@ export interface SpeechQueue {
 	 * drops the rest. Sentences added afterwards are ignored.
 	 */
 	cancel(): void;
+	/** Resolves once every sentence queued so far has finished playing (or been cancelled/skipped). */
+	finish(): Promise<void>;
 }
 
 /** One reply's worth of speech. */
@@ -77,6 +79,17 @@ export function createSpeechQueue<Audio>({
 			abort.abort();
 			// Never sent, so never heard: settle them so the playback chain winds down.
 			for (const { audio } of waiting.splice(0)) audio.resolve(null);
+		},
+		finish() {
+			if (abort.signal.aborted) return Promise.resolve();
+			return new Promise<void>((resolve) => {
+				const onAbort = () => resolve();
+				abort.signal.addEventListener("abort", onAbort, { once: true });
+				void lastPlayback.finally(() => {
+					abort.signal.removeEventListener("abort", onAbort);
+					resolve();
+				});
+			});
 		},
 	};
 }

@@ -21,6 +21,10 @@ import {
 	type MatchHudPlayerView,
 	type MatchTimerView,
 } from "./match-hud-model";
+import {
+	type StealCountdownView,
+	useStealCountdownView,
+} from "./steal-countdown";
 
 interface MatchHudProps {
 	conversationId: string;
@@ -68,6 +72,7 @@ export function MatchHud({
 
 	const pauseTimer = useServerFn(pauseMatchTimerFn);
 	const resumeTimer = useServerFn(resumeMatchTimerFn);
+	const stealCountdown = useStealCountdownView(conversationId);
 
 	useEffect(() => {
 		setNowMs(Date.now());
@@ -213,7 +218,12 @@ export function MatchHud({
 			{timerError && <TimerErrorNotice message={timerError} />}
 
 			<div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1">
-				{hud.activeSteal && <ActiveStealBanner steal={hud.activeSteal} />}
+				{hud.activeSteal && (
+					<ActiveStealBanner
+						steal={hud.activeSteal}
+						countdown={stealCountdown}
+					/>
+				)}
 
 				{hud.rankings && <FinalRankingsCard rankings={hud.rankings} />}
 
@@ -293,13 +303,41 @@ function TimerErrorNotice({ message }: { message: string }) {
 	);
 }
 
-function ActiveStealBanner({ steal }: { steal: ActiveStealView }) {
+function ActiveStealBanner({
+	steal,
+	countdown,
+}: {
+	steal: ActiveStealView;
+	countdown: StealCountdownView | null;
+}) {
+	const secondsLeft = countdown
+		? Math.max(0, Math.ceil(countdown.remainingMs / 1000))
+		: null;
+	const progressPct = countdown
+		? Math.max(
+				0,
+				Math.min(100, (countdown.remainingMs / countdown.totalMs) * 100),
+			)
+		: 0;
+	const statusText =
+		countdown?.phase === "waiting_speech"
+			? "Chờ Lan đọc xong…"
+			: countdown?.phase === "expiring"
+				? "Đang công bố đáp án…"
+				: countdown?.phase === "paused"
+					? "Đang tạm dừng"
+					: secondsLeft !== null
+						? `Còn ${secondsLeft} giây`
+						: null;
+
 	return (
 		<output className="block rounded-lg border border-complementary-300/80 bg-complementary-50/90 px-2.5 py-2 text-xs text-complementary-900">
 			<div className="flex items-center justify-between gap-1 font-bold text-complementary-800">
 				<span>⚡ Đang mở cướp câu hỏi</span>
-				<span className="shrink-0 rounded-full bg-complementary-200/80 px-1.5 py-0.5 text-[11px]">
-					+{steal.reward} tỏi
+				<span className="shrink-0 rounded-full bg-complementary-200/80 px-1.5 py-0.5 text-[11px] tabular-nums">
+					{countdown?.phase === "running" && secondsLeft !== null
+						? `${secondsLeft}s · +${steal.reward} tỏi`
+						: `+${steal.reward} tỏi`}
 				</span>
 			</div>
 			<p className="mt-0.5 text-[11px] font-medium text-complementary-700">
@@ -309,6 +347,39 @@ function ActiveStealBanner({ steal }: { steal: ActiveStealView }) {
 			<p className="mt-1 line-clamp-2 text-[11px] text-complementary-900/90">
 				“{steal.question}”
 			</p>
+			{countdown && (
+				<div className="mt-2 space-y-1.5">
+					<div className="h-1.5 w-full overflow-hidden rounded-full bg-complementary-200/80">
+						<div
+							className={cx(
+								"h-full rounded-full transition-[width] duration-100 ease-linear",
+								countdown.phase === "running" && (secondsLeft ?? 0) <= 2
+									? "bg-complementary-600"
+									: "bg-complementary-500",
+							)}
+							style={{ width: `${progressPct}%` }}
+						/>
+					</div>
+					<div className="flex items-center justify-between gap-2 text-[11px]">
+						<span className="font-medium text-complementary-800 tabular-nums">
+							{statusText}
+						</span>
+						<button
+							type="button"
+							disabled={countdown.phase === "expiring"}
+							onClick={countdown.skip}
+							className="cursor-pointer font-semibold text-complementary-700 underline underline-offset-2 hover:text-complementary-900 disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							Hiện đáp án
+						</button>
+					</div>
+					{countdown.error && (
+						<p role="alert" className="text-[11px] text-complementary-700">
+							{countdown.error}
+						</p>
+					)}
+				</div>
+			)}
 		</output>
 	);
 }

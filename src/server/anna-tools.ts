@@ -198,7 +198,7 @@ export function createAnnaTools({
 
 		record_question_result: tool({
 			description:
-				"CHỈ gọi sau khi Người chơi đã thực sự đưa ra câu trả lời (hoặc nói bỏ cuộc/chịu thua). Tuyệt đối KHÔNG gọi tool này nếu Người chơi chỉ mới di chuyển và chọn độ khó mà chưa trả lời (khi đó hãy gọi record_move_and_tile rồi draw_question). Hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê nếu Người điều phối tường thuật cả bước đi lẫn đáp án; đối chiếu bộ mẫu nếu khớp hoặc lưu câu hỏi thẻ giấy tự do, thưởng 1/2/3 tỏi nếu đúng, hoặc mở quyền cướp và phạt vào Trường học (Ô 10) nếu sai đủ 2 câu.",
+				"CHỈ gọi sau khi Người chơi đã thực sự đưa ra câu trả lời (hoặc nói bỏ cuộc/chịu thua). Tuyệt đối KHÔNG gọi tool này nếu Người chơi chỉ mới di chuyển và chọn độ khó mà chưa trả lời (khi đó hãy gọi record_move_and_tile rồi draw_question). Hỗ trợ gộp luôn di chuyển tới ô + tính Ô 0 + trừ tiền thuê nếu Người điều phối tường thuật cả bước đi lẫn đáp án; đối chiếu bộ mẫu nếu khớp hoặc lưu câu hỏi thẻ giấy tự do, thưởng 1/2/3 tỏi nếu đúng, hoặc mở quyền cướp 5 giây và phạt vào Trường học (Ô 10) nếu sai đủ 2 câu. Khi correct=false, hệ thống sẽ tự đếm ngược 5 giây và công bố đáp án nếu không ai cướp — tuyệt đối KHÔNG đọc lộ đáp án hay giải thích ngay trong lượt này.",
 			inputSchema: jsonSchema<RecordQuestionResultInput>({
 				type: "object",
 				properties: {
@@ -244,6 +244,11 @@ export function createAnnaTools({
 						type: "boolean",
 						description: "Kết quả chấm đúng (true) hay sai (false).",
 					},
+					correctAnswer: {
+						type: "string",
+						description:
+							"Đáp án đúng ngắn gọn (nên truyền khi dùng thẻ giấy tự do không có trong bộ mẫu để hệ thống lưu lại công bố sau khi hết giờ cướp; nếu khớp bộ mẫu sẽ tự điền).",
+					},
 					explanation: {
 						type: "string",
 						description:
@@ -269,7 +274,7 @@ export function createAnnaTools({
 
 		resolve_steal: tool({
 			description:
-				"Xử lý một Người chơi khác cướp câu hỏi đang mở sau khi có người trả lời sai. Nếu cướp đúng (mặc định true), tự động cộng tiền thưởng tương ứng độ khó cho người cướp, ghi nhận vào lịch sử hỏi–đáp, và giải phóng ngay khỏi Trường học nếu người cướp đang bị phạt.",
+				"Xử lý một Người chơi khác cướp câu hỏi đang mở sau khi có người trả lời sai. Nếu cướp đúng (mặc định true), tự động cộng tiền thưởng tương ứng độ khó cho người cướp, trả về đáp án và giải thích để bạn công bố, ghi nhận vào lịch sử hỏi–đáp, và giải phóng ngay khỏi Trường học nếu người cướp đang bị phạt. Nếu cướp sai (false), đồng hồ cướp tự đặt lại 5 giây cho người khác — tuyệt đối KHÔNG đọc lộ đáp án.",
 			inputSchema: jsonSchema<ResolveStealInput>({
 				type: "object",
 				properties: {

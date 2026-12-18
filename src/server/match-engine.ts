@@ -497,6 +497,7 @@ export interface RecordQuestionResultInput {
 	question: string;
 	playerAnswer: string;
 	correct: boolean;
+	correctAnswer?: string;
 	explanation?: string;
 	cardRef?: string;
 }
@@ -644,9 +645,12 @@ export async function recordQuestionResult(
 	const catalogMatch =
 		findCatalogQuestion(questionText, input.difficulty) ??
 		findCatalogQuestion(questionText);
+	const resolvedAnswer =
+		input.correctAnswer?.trim() || catalogMatch?.answer || null;
 	const resolvedExplanation =
 		input.explanation?.trim() || catalogMatch?.explanation || "";
 	const resolvedCardRef = input.cardRef?.trim() || catalogMatch?.id;
+	const qaEntryId = nextQaEntryId(match.qaHistory);
 
 	const baseReward = QUESTION_REWARDS[input.difficulty];
 	let reward = 0;
@@ -714,6 +718,7 @@ export async function recordQuestionResult(
 		}
 
 		match.activeSteal = {
+			id: qaEntryId,
 			tile: qaTile,
 			difficulty: input.difficulty,
 			question: questionText,
@@ -721,6 +726,9 @@ export async function recordQuestionResult(
 			reward: baseReward,
 			status: "open",
 			stealer: null,
+			attempt: 1,
+			answer: resolvedAnswer,
+			explanation: resolvedExplanation || null,
 		};
 
 		const reachedSchoolThreshold =
@@ -741,7 +749,7 @@ export async function recordQuestionResult(
 	}
 
 	const qaEntry: QAEntry = {
-		id: nextQaEntryId(match.qaHistory),
+		id: qaEntryId,
 		timestamp: nowMs,
 		player: player.name,
 		tile: qaTile,
@@ -765,6 +773,15 @@ export async function recordQuestionResult(
 
 	await saveMatch(db, conversationId, match, now);
 
+	// Khi đang mở quyền cướp, ẩn đáp án và giải thích khỏi kết quả trả về LLM để tránh lộ đáp án sớm.
+	const exposedCatalogMatch =
+		stealOpened && catalogMatch
+			? { ...catalogMatch, answer: "", explanation: "" }
+			: catalogMatch;
+	const exposedQaEntry = stealOpened
+		? { ...qaEntry, explanation: "" }
+		: qaEntry;
+
 	return {
 		ok: true,
 		player: player.name,
@@ -774,12 +791,12 @@ export async function recordQuestionResult(
 		correct: input.correct,
 		reward,
 		move,
-		catalogMatch,
+		catalogMatch: exposedCatalogMatch,
 		purchaseOption,
 		stealOpened,
 		sentToSchool,
 		remainingDifficulties,
-		qaEntry,
+		qaEntry: exposedQaEntry,
 		warnings,
 		endGameSignals: detectEndGameSignals(match, nowMs),
 		snapshot: buildCompactSnapshot(match, nowMs),
@@ -801,6 +818,9 @@ export type ResolveStealResult =
 			correct: boolean;
 			reward: number;
 			escapedSchool: boolean;
+			attempt?: number;
+			answer?: string | null;
+			explanation?: string | null;
 			warnings: string[];
 			endGameSignals: EndGameSignal[];
 			snapshot: CompactMatchSnapshot;
@@ -869,6 +889,8 @@ export async function resolveSteal(
 	const isCorrect = input.correct ?? true;
 	let reward = 0;
 	let escapedSchool = false;
+	let revealedAnswer: string | null | undefined;
+	let revealedExplanation: string | null | undefined;
 
 	if (isCorrect) {
 		reward = activeSteal.reward;
@@ -882,21 +904,39 @@ export async function resolveSteal(
 		activeSteal.status = "resolved";
 		activeSteal.stealer = stealer.name;
 
+		let matchedQa: QAEntry | undefined;
 		for (let i = match.qaHistory.length - 1; i >= 0; i -= 1) {
 			const entry = match.qaHistory[i];
 			if (
 				entry &&
 				!entry.correct &&
 				entry.stealer === null &&
-				entry.player === activeSteal.originalPlayer &&
-				entry.tile === activeSteal.tile &&
-				entry.difficulty === activeSteal.difficulty
+				(activeSteal.id
+					? entry.id === activeSteal.id
+					: entry.player === activeSteal.originalPlayer &&
+						entry.tile === activeSteal.tile &&
+						entry.difficulty === activeSteal.difficulty)
 			) {
 				entry.stealer = stealer.name;
+				matchedQa = entry;
 				break;
 			}
 		}
 
+		const fallbackCatalog =
+			activeSteal.answer && activeSteal.explanation
+				? null
+				: (findCatalogQuestion(activeSteal.question, activeSteal.difficulty) ??
+					findCatalogQuestion(activeSteal.question));
+		revealedAnswer = activeSteal.answer ?? fallbackCatalog?.answer ?? null;
+		revealedExplanation =
+			activeSteal.explanation ??
+			(matchedQa?.explanation || fallbackCatalog?.explanation || null);
+
+		await saveMatch(db, conversationId, match, now);
+	} else {
+		// Người cướp trả lời sai: tăng `attempt` để client đặt lại đồng hồ đếm ngược 5 giây.
+		activeSteal.attempt = (activeSteal.attempt ?? 1) + 1;
 		await saveMatch(db, conversationId, match, now);
 	}
 
@@ -909,9 +949,98 @@ export async function resolveSteal(
 		correct: isCorrect,
 		reward,
 		escapedSchool,
+		attempt: activeSteal.attempt ?? 1,
+		...(isCorrect
+			? { answer: revealedAnswer, explanation: revealedExplanation }
+			: {}),
 		warnings: [],
 		endGameSignals: detectEndGameSignals(match, nowMs),
 		snapshot: buildCompactSnapshot(match, nowMs),
+	};
+}
+
+export interface ExpireStealInput {
+	stealId?: string;
+}
+
+export type ExpireStealResult =
+	| {
+			ok: true;
+			closed: false;
+			match: MatchState | null;
+	  }
+	| {
+			ok: true;
+			closed: true;
+			stealId: string | null;
+			tile: number;
+			difficulty: QuestionDifficulty;
+			originalPlayer: string;
+			question: string;
+			answer: string | null;
+			explanation: string | null;
+			match: MatchState;
+	  };
+
+/**
+ * Đóng cơ hội cướp câu hỏi khi hết thời gian đếm ngược (hoặc khi cả bàn bỏ qua).
+ * Hàm có tính lũy đẳng (idempotent): nếu câu đã được cướp, đã đóng hoặc `stealId` đã cũ thì không làm gì.
+ */
+export async function expireSteal(
+	db: Db,
+	conversationId: string,
+	input: ExpireStealInput,
+	now: Date,
+): Promise<ExpireStealResult> {
+	const match = await loadMatch(db, conversationId);
+	if (!match || match.status !== "active") {
+		return { ok: true, closed: false, match };
+	}
+
+	const activeSteal = match.activeSteal;
+	if (!activeSteal || activeSteal.status !== "open") {
+		return { ok: true, closed: false, match };
+	}
+
+	if (input.stealId && activeSteal.id && activeSteal.id !== input.stealId) {
+		return { ok: true, closed: false, match };
+	}
+
+	const matchedQa = activeSteal.id
+		? match.qaHistory.find((entry) => entry.id === activeSteal.id)
+		: undefined;
+	const fallbackCatalog =
+		activeSteal.answer && activeSteal.explanation
+			? null
+			: (findCatalogQuestion(activeSteal.question, activeSteal.difficulty) ??
+				findCatalogQuestion(activeSteal.question));
+
+	const answer = activeSteal.answer ?? fallbackCatalog?.answer ?? null;
+	const explanation =
+		activeSteal.explanation ??
+		(matchedQa?.explanation || fallbackCatalog?.explanation || null);
+
+	match.activeSteal = {
+		...activeSteal,
+		status: "expired",
+		stealer: null,
+		answer,
+		explanation,
+	};
+
+	await saveMatch(db, conversationId, match, now);
+
+	return {
+		ok: true,
+		closed: true,
+		stealId: activeSteal.id ?? null,
+		tile: activeSteal.tile,
+		difficulty: activeSteal.difficulty,
+		originalPlayer: activeSteal.originalPlayer,
+		question: activeSteal.question,
+		answer,
+		explanation,
+		match,
 	};
 }
 

@@ -113,15 +113,23 @@ export interface PlayerState {
 	stuckCard: StuckCardState | null;
 }
 
-/** Cơ hội cướp câu hỏi đang mở (hoặc vừa giải quyết) khi một Người chơi vừa trả lời sai. */
+/** Cơ hội cướp câu hỏi đang mở (hoặc vừa giải quyết/hết giờ) khi một Người chơi vừa trả lời sai. */
 export interface ActiveStealState {
+	/** Mã định danh lượt hỏi–đáp gắn với cơ hội cướp (trùng `QAEntry.id`), dùng chống đóng nhầm câu mới. */
+	id?: string;
 	tile: number;
 	difficulty: QuestionDifficulty;
 	question: string;
 	originalPlayer: string;
 	reward: number;
-	status: "open" | "resolved";
+	status: "open" | "resolved" | "expired";
 	stealer: string | null;
+	/** Tăng mỗi khi một Người chơi khác cướp sai để client đặt lại đồng hồ 5 giây. */
+	attempt?: number;
+	/** Đáp án đúng lưu nội bộ để công bố khi hết giờ; bị ẩn khỏi snapshot trả cho LLM khi đang mở. */
+	answer?: string | null;
+	/** Giải thích lưu nội bộ để công bố khi hết giờ; bị ẩn khỏi snapshot trả cho LLM khi đang mở. */
+	explanation?: string | null;
 }
 
 /** Câu hỏi đang hiện hành trong lượt hỏi–đáp (dùng để hiển thị ảnh minh họa trên Sân khấu). */

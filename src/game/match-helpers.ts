@@ -1,5 +1,6 @@
 import { getTile, TOTAL_PROPERTY_TILES } from "./catalog";
 import type {
+	ActiveStealState,
 	CompactMatchSnapshot,
 	FullMatchSnapshot,
 	FullPropertySummary,
@@ -159,6 +160,15 @@ function buildSnapshotBase(match: MatchState, nowMs: number) {
 	};
 }
 
+/** Ẩn đáp án và giải thích khỏi snapshot trả cho LLM trong lúc cơ hội cướp vẫn đang mở. */
+function sanitizeActiveStealForSnapshot(
+	steal: ActiveStealState | null,
+): ActiveStealState | null {
+	if (!steal || steal.status !== "open") return steal;
+	const { answer: _answer, explanation: _explanation, ...rest } = steal;
+	return rest;
+}
+
 /** Xây bản tóm tắt gọn trạng thái Ván chơi để đính kèm kết quả mọi tool cập nhật state (ADR-0005). */
 export function buildCompactSnapshot(
 	match: MatchState,
@@ -186,7 +196,7 @@ export function buildCompactSnapshot(
 			supportCardCount: player.supportCards.length,
 			stuckFailedDifficulties: player.stuckCard?.failedDifficulties ?? [],
 		})),
-		activeSteal: match.activeSteal,
+		activeSteal: sanitizeActiveStealForSnapshot(match.activeSteal),
 	};
 }
 
@@ -196,6 +206,8 @@ export function buildFullMatchSnapshot(
 	nowMs: number,
 ): FullMatchSnapshot {
 	const base = buildSnapshotBase(match, nowMs);
+	const openStealId =
+		match.activeSteal?.status === "open" ? match.activeSteal.id : undefined;
 	return {
 		status: base.status,
 		startingCash: match.startingCash,
@@ -217,8 +229,12 @@ export function buildFullMatchSnapshot(
 			}),
 		),
 		ownedProperties: base.ownedProperties,
-		activeSteal: match.activeSteal,
-		qaHistory: match.qaHistory,
+		activeSteal: sanitizeActiveStealForSnapshot(match.activeSteal),
+		qaHistory: openStealId
+			? match.qaHistory.map((entry) =>
+					entry.id === openStealId ? { ...entry, explanation: "" } : entry,
+				)
+			: match.qaHistory,
 		rankings: match.rankings,
 	};
 }

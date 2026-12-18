@@ -689,6 +689,7 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		]);
 		// Steal window remains open for the 2nd missed Medium question.
 		expect(loaded?.match?.activeSteal).toEqual({
+			id: "qa-2",
 			tile: 19,
 			difficulty: "medium",
 			question: "Câu vừa ô 19?",
@@ -696,6 +697,9 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 			reward: 2,
 			status: "open",
 			stealer: null,
+			attempt: 1,
+			answer: null,
+			explanation: "Giải thích câu vừa.",
 		});
 		expect(loaded?.match?.qaHistory).toHaveLength(2);
 	});
@@ -1128,5 +1132,97 @@ describe("di chuyển, vòng qua ô 0, trả tiền thuê và hỏi–đáp qua 
 		expect(loaded?.match?.activeSteal).toBeNull();
 		expect(loaded?.match?.qaHistory).toHaveLength(0);
 		expect(loaded?.match?.players[0]?.stuckCard).toBeNull();
+	});
+
+	it("ẩn đáp án khi mở quyền cướp, tăng attempt khi cướp sai và công bố đáp án lũy đẳng khi hết giờ", async () => {
+		const model = new MockLanguageModelV4({
+			doStream: [
+				{
+					stream: toolCallStream("c-start", "start_match", {
+						players: ["Minh", "Vy"],
+					}),
+				},
+				{
+					stream: toolCallStream("c-miss", "record_question_result", {
+						player: "Minh",
+						tile: 1,
+						difficulty: "easy",
+						question:
+							"Vụ thảm sát Sơn Mỹ xảy ra tại xã nào của tỉnh Quảng Ngãi?",
+						playerAnswer: "Xã Tịnh Ấn",
+						correct: false,
+					}),
+				},
+				{
+					stream: toolCallStream("c-steal-wrong", "resolve_steal", {
+						stealer: "Vy",
+						correct: false,
+					}),
+				},
+				{ stream: textStream("Chưa đúng rồi, ai cướp tiếp trong 5 giây nào!") },
+			],
+		});
+		const { backend } = setupBackend(model, { random: () => 0 });
+		const { id } = await backend.createConversation();
+
+		const chunks = await readAll(
+			await backend.sendMessage(id, {
+				id: "u1",
+				text: "Minh trả lời sai, Vy cướp cũng sai",
+			}),
+		);
+
+		const missOutput = findToolOutput(chunks, "c-miss") as {
+			output: {
+				ok: boolean;
+				stealOpened: boolean;
+				catalogMatch: { id: string; answer: string; explanation: string };
+				qaEntry: { id: string; explanation: string };
+				snapshot: { activeSteal: Record<string, unknown> };
+			};
+		};
+		expect(missOutput.output.stealOpened).toBe(true);
+		expect(missOutput.output.catalogMatch.id).toBe("dt-son-my-easy");
+		expect(missOutput.output.catalogMatch.answer).toBe("");
+		expect(missOutput.output.catalogMatch.explanation).toBe("");
+		expect(missOutput.output.qaEntry.explanation).toBe("");
+		expect(missOutput.output.snapshot.activeSteal.answer).toBeUndefined();
+		expect(missOutput.output.snapshot.activeSteal.explanation).toBeUndefined();
+
+		const wrongStealOutput = findToolOutput(chunks, "c-steal-wrong") as {
+			output: {
+				ok: boolean;
+				correct: boolean;
+				attempt: number;
+				snapshot: { activeSteal: { attempt: number; answer?: string } };
+			};
+		};
+		expect(wrongStealOutput.output).toMatchObject({
+			ok: true,
+			correct: false,
+			attempt: 2,
+		});
+		expect(wrongStealOutput.output.snapshot.activeSteal.answer).toBeUndefined();
+
+		// Stale stealId is ignored.
+		const stale = await backend.expireSteal(id, "qa-999");
+		expect(stale.closed).toBe(false);
+
+		// First valid expiry closes the steal and appends Lan's announcement message.
+		const expired = await backend.expireSteal(id, "qa-1");
+		expect(expired.closed).toBe(true);
+		if (expired.closed) {
+			expect(expired.match.activeSteal?.status).toBe("expired");
+			expect(expired.announcement).toContain("Xã Tịnh Khê");
+			expect(expired.message.role).toBe("assistant");
+		}
+
+		// Second call is idempotent and does not append a duplicate message.
+		const again = await backend.expireSteal(id, "qa-1");
+		expect(again.closed).toBe(false);
+
+		const loaded = await backend.getConversation(id);
+		expect(loaded?.messages).toHaveLength(3);
+		expect(loaded?.match?.qaHistory[0]?.explanation).toContain("Sơn Mỹ");
 	});
 });
