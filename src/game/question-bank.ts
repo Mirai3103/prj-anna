@@ -280,7 +280,8 @@ export const QUESTION_BANK: readonly QuestionEntry[] = [
 		topic: "Nhà thờ gỗ Kon Tum",
 		imageUrl: "/questions/dt-nha-tho-go-kon-tum.jpeg",
 		difficulty: "easy",
-		question: "Nhà thờ gỗ Kon Tum là một công trình tôn giáo của đạo nào?",
+		question:
+			"Nhà thờ Gỗ Kon Tum là công trình kiến trúc tiêu biểu của tôn giáo nào?",
 		answer: "Đạo Công giáo.",
 		explanation:
 			"Nhà thờ gỗ Kon Tum còn gọi là Nhà thờ chính tòa Kon Tum, là công trình tôn giáo tiêu biểu của đồng bào Công giáo tại Tây Nguyên.",
@@ -303,7 +304,7 @@ export const QUESTION_BANK: readonly QuestionEntry[] = [
 		imageUrl: "/questions/dt-nha-tho-go-kon-tum.jpeg",
 		difficulty: "hard",
 		question:
-			"Kiến trúc Nhà thờ gỗ Kon Tum là sự kết hợp giữa kiến trúc phương Tây và phong cách kiến trúc truyền thống của dân tộc nào?",
+			"Nhà thờ Gỗ Kon Tum là sự kết hợp độc đáo giữa phong cách kiến trúc Roman của phương Tây và kiến trúc nhà sàn truyền thống của dân tộc nào?",
 		answer:
 			"Kiến trúc phương Tây và kiến trúc nhà sàn truyền thống của người Ba Na.",
 		explanation:
@@ -360,7 +361,8 @@ export const QUESTION_BANK: readonly QuestionEntry[] = [
 		topic: "Don",
 		imageUrl: "/questions/ds-don.png",
 		difficulty: "easy",
-		question: "Món don đặc sản Quảng Ngãi được chế biến từ loài thủy sản nào?",
+		question:
+			"Loài nhuyễn thể nào sống ở vùng nước lợ sông Trà Khúc và sông Vệ, nổi tiếng là đặc sản Quảng Ngãi?",
 		answer: "Con don.",
 		explanation:
 			"Con don thuộc họ nhuyễn thể hai mảnh vỏ sống ở vùng nước lợ sông Trà và sông Vệ, tạo nên nước dùng ngọt thanh đặc trưng cho món don.",
@@ -643,13 +645,12 @@ export const QUESTION_BANK: readonly QuestionEntry[] = [
 		id: "ds-thit-trau-gac-bep-hard",
 		theme: "Đặc sản",
 		topic: "Thịt trâu gác bếp",
-		imageUrl: "/questions/ds-thit-trau-gac-bep.png",
 		difficulty: "hard",
 		question:
-			"Thịt trâu gác bếp được biết đến rộng rãi là món ăn truyền thống gắn liền với cộng đồng dân tộc nào ở vùng Tây Bắc?",
-		answer: "Dân tộc Thái.",
+			"Món đặc sản nào của Kon Tum kết hợp cá suối với kiến vàng, tạo nên vị chua đặc trưng?",
+		answer: "Cá gỏi kiến vàng.",
 		explanation:
-			"Thịt trâu gác bếp vốn là món ăn truyền thống nổi tiếng của đồng bào dân tộc Thái vùng Tây Bắc.",
+			"Cá gỏi kiến vàng là món đặc sản độc đáo của Kon Tum, chế biến từ cá suối kết hợp với kiến vàng để tạo nên vị chua đặc trưng của ẩm thực núi rừng Tây Nguyên.",
 	},
 
 	// 9. Rượu cần
@@ -701,7 +702,7 @@ export const QUESTION_BANK: readonly QuestionEntry[] = [
 		imageUrl: "/questions/vh-khao-le-hoang-sa.png",
 		difficulty: "easy",
 		question:
-			"Thuyền nan vượt sóng trùng khơi, Người đi giữ đảo, người đời nhớ ơn. Ra đi chẳng hẹn ngày về, Làng quê làm lễ hướng về biển xa. Đố ai biết lễ gì, nghĩa tình còn lưu?",
+			"Thuyền nan vượt sóng trùng khơi, Giữ gìn biển đảo, muôn đời nhớ ơn. Lý Sơn ghi tạc công ơn, Lễ gì tưởng nhớ những người năm xưa?",
 		answer: "Lễ Khao lề thế lính Hoàng Sa.",
 		explanation:
 			"Lễ Khao lề thế lính Hoàng Sa là nghi lễ truyền thống ở đảo Lý Sơn nhằm tri ân và tưởng nhớ các hùng binh đội Hoàng Sa năm xưa.",

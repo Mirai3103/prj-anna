@@ -258,7 +258,7 @@ describe("ngân hàng câu hỏi và bộ thẻ mẫu", () => {
 
 	it("mọi đường dẫn ảnh minh họa trong ngân hàng câu hỏi đều tồn tại trong thư mục public", () => {
 		const withImages = QUESTION_BANK.filter((entry) => entry.imageUrl);
-		expect(withImages).toHaveLength(78);
+		expect(withImages).toHaveLength(77);
 
 		for (const entry of withImages) {
 			const relPath = entry.imageUrl?.replace(/^\//, "");
