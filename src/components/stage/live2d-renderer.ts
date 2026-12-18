@@ -23,6 +23,11 @@ const FILL = 0.95;
  * its legs run off the bottom, so the face reads at a glance. 1 fits the whole body.
  */
 const ZOOM = 3;
+/**
+ * TEMP: portrait (phone) zoom. Fits the width and crops the legs so the whole head and upper
+ * body stay in frame instead of only the head.
+ */
+const PORTRAIT_ZOOM = 2.4;
 /** TEMP: gap above the model's head, as a share of the Sân khấu height, to clear the phone header. */
 const TOP_GAP = 0.06;
 
@@ -85,7 +90,10 @@ export async function mountLive2DRenderer(
 			(width * FILL) / natural.width,
 			(height * FILL) / natural.height,
 		);
-		model.scale.set(fit * ZOOM);
+		// Portrait (phone): fit the width and crop the legs, showing the head and upper body.
+		const portrait = height > width;
+		model.anchor.set(0.5, portrait ? 0 : -0.15);
+		model.scale.set(fit * (portrait ? PORTRAIT_ZOOM : ZOOM));
 		model.position.set(width / 2, height * TOP_GAP);
 	};
 	fitModel();
