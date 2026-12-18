@@ -19,22 +19,20 @@ skipHello();
 /** Share of the Sân khấu the model can take, so it never touches the edges. */
 const FILL = 0.95;
 /**
- * TEMP: how much bigger than a whole-body fit the model is drawn. Its head stays near the top and
- * its legs run off the bottom, so the face reads at a glance. 1 fits the whole body.
+ * TEMP: where the model's drawn body sits inside its canvas: `ART_TOP` is the empty share above
+ * the head, `ART_HEIGHT` the share the drawn body takes below it.
  */
-const ZOOM = 3;
+const ART_TOP = 0.077;
+const ART_HEIGHT = 0.683;
 /**
  * TEMP: portrait (phone) zoom. Fits the width and crops the legs so the whole head and upper
  * body stay in frame instead of only the head.
  */
 const PORTRAIT_ZOOM = 2.4;
-/**
- * TEMP: share of the model's canvas above its head that is empty, so a top clearance (such as a
- * question illustration) can sit right above the head.
- */
-const ART_TOP = 0.077;
 /** TEMP: gap above the model's head, as a share of the Sân khấu height, to clear the phone header. */
 const TOP_GAP = 0.06;
+/** TEMP: where the head top sits on a wide Stage (desktop), as a share of the Sân khấu height. */
+const WIDE_HEAD_TOP = 0.05;
 
 export interface Live2DRendererOptions {
 	modelUrl: string;
@@ -44,7 +42,7 @@ export interface Live2DRendererOptions {
 
 export interface Live2DRenderer {
 	destroy(): void;
-	/** Leaves `clearancePx` from the top of the container free, pushing the model down on portrait. */
+	/** Leaves `clearancePx` from the top of the container free, pushing the model below it. */
 	setTopClearance(clearancePx: number): void;
 }
 
@@ -85,7 +83,7 @@ export async function mountLive2DRenderer(
 
 	// Size at scale 1, measured once: fitting only ever changes the scale.
 	const natural = { width: model.width, height: model.height };
-	model.anchor.set(0.5, -0.15);
+	model.anchor.set(0.5, 0);
 	app.stage.addChild(model);
 
 	let topClearance = 0;
@@ -99,19 +97,22 @@ export async function mountLive2DRenderer(
 			(height * FILL) / natural.height,
 		);
 		// Portrait (phone): fit the width and crop the legs, showing the head and upper body.
+		// Wide (desktop): fit the drawn body to the Stage height, head near the top.
 		const portrait = height > width;
-		const zoom = portrait ? PORTRAIT_ZOOM : ZOOM;
-		model.anchor.set(0.5, portrait ? 0 : -0.15);
-		model.scale.set(fit * zoom);
+		const scale = portrait
+			? fit * PORTRAIT_ZOOM
+			: Math.min(
+					(height * 0.92) / (natural.height * ART_HEIGHT),
+					(width * FILL) / natural.width,
+				);
+		model.scale.set(scale);
+		const artTop = natural.height * ART_TOP * scale;
+		const baseHeadTop = portrait
+			? height * TOP_GAP + artTop
+			: height * WIDE_HEAD_TOP;
 		// Slide down when something (e.g. a question illustration) fills the top of the Stage.
-		const top =
-			portrait && topClearance > 0
-				? Math.max(
-						height * TOP_GAP,
-						topClearance - natural.height * ART_TOP * fit * zoom,
-					)
-				: height * TOP_GAP;
-		model.position.set(width / 2, top);
+		const headTop = Math.max(baseHeadTop, topClearance);
+		model.position.set(width / 2, headTop - artTop);
 	};
 	fitModel();
 	observer = new ResizeObserver(fitModel);
