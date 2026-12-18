@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Character } from "#/character/character";
 import { DIFFICULTY_LABELS } from "#/game/catalog";
 import { cx } from "#/lib/cx";
@@ -33,6 +33,9 @@ export function Stage({
 	className,
 }: StageProps) {
 	const hostRef = useRef<HTMLDivElement>(null);
+	const rendererRef = useRef<Live2DRenderer | undefined>(undefined);
+	const illustrationRef = useRef<HTMLDivElement>(null);
+	const clearanceRef = useRef(0);
 	const voiceRef = useRef(voice);
 	const [status, setStatus] = useState<"loading" | "ready" | "error">(
 		"loading",
@@ -65,6 +68,8 @@ export function Stage({
 				return;
 			}
 			renderer = mounted;
+			rendererRef.current = mounted;
+			mounted.setTopClearance(clearanceRef.current);
 			setStatus("ready");
 		})().catch((error: unknown) => {
 			if (cancelled) return;
@@ -74,9 +79,30 @@ export function Stage({
 
 		return () => {
 			cancelled = true;
+			if (rendererRef.current === renderer) rendererRef.current = undefined;
 			renderer?.destroy();
 		};
 	}, [character.live2dModelUrl]);
+
+	// Push the Character below the question illustration so the image never covers the head.
+	const illustrationUrl = questionIllustration?.imageUrl;
+	useEffect(() => {
+		const card = illustrationRef.current;
+		const apply = () => {
+			const clearance = card ? card.getBoundingClientRect().bottom + 8 : 0;
+			clearanceRef.current = clearance;
+			rendererRef.current?.setTopClearance(clearance);
+		};
+		apply();
+		if (!card) return;
+		const observer = new ResizeObserver(apply);
+		observer.observe(card);
+		window.addEventListener("resize", apply);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", apply);
+		};
+	}, [illustrationUrl]);
 
 	return (
 		<section
@@ -92,6 +118,7 @@ export function Stage({
 				<QuestionIllustrationCard
 					illustration={questionIllustration}
 					hasDesktopHeader={hasDesktopHeader}
+					cardRef={illustrationRef}
 				/>
 			)}
 			{speakingText && <SpeechBubble text={speakingText} />}
@@ -112,13 +139,16 @@ export function Stage({
 function QuestionIllustrationCard({
 	illustration,
 	hasDesktopHeader,
+	cardRef,
 }: {
 	illustration: StageQuestionIllustration;
 	hasDesktopHeader: boolean;
+	cardRef: RefObject<HTMLDivElement | null>;
 }) {
 	const label = illustration.topic ?? illustration.theme;
 	return (
 		<div
+			ref={cardRef}
 			className={cx(
 				"pointer-events-none absolute inset-x-3 z-10 flex justify-center md:right-[25.5rem] md:left-4 lg:left-[19.5rem]",
 				hasDesktopHeader ? "top-[4.5rem] md:top-20" : "top-[4.5rem] md:top-4",

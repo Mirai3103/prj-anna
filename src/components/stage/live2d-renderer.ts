@@ -28,6 +28,11 @@ const ZOOM = 3;
  * body stay in frame instead of only the head.
  */
 const PORTRAIT_ZOOM = 2.4;
+/**
+ * TEMP: share of the model's canvas above its head that is empty, so a top clearance (such as a
+ * question illustration) can sit right above the head.
+ */
+const ART_TOP = 0.077;
 /** TEMP: gap above the model's head, as a share of the Sân khấu height, to clear the phone header. */
 const TOP_GAP = 0.06;
 
@@ -39,6 +44,8 @@ export interface Live2DRendererOptions {
 
 export interface Live2DRenderer {
 	destroy(): void;
+	/** Leaves `clearancePx` from the top of the container free, pushing the model down on portrait. */
+	setTopClearance(clearancePx: number): void;
 }
 
 /**
@@ -81,6 +88,7 @@ export async function mountLive2DRenderer(
 	model.anchor.set(0.5, -0.15);
 	app.stage.addChild(model);
 
+	let topClearance = 0;
 	const fitModel = () => {
 		const width = container.clientWidth;
 		const height = container.clientHeight;
@@ -92,9 +100,18 @@ export async function mountLive2DRenderer(
 		);
 		// Portrait (phone): fit the width and crop the legs, showing the head and upper body.
 		const portrait = height > width;
+		const zoom = portrait ? PORTRAIT_ZOOM : ZOOM;
 		model.anchor.set(0.5, portrait ? 0 : -0.15);
-		model.scale.set(fit * (portrait ? PORTRAIT_ZOOM : ZOOM));
-		model.position.set(width / 2, height * TOP_GAP);
+		model.scale.set(fit * zoom);
+		// Slide down when something (e.g. a question illustration) fills the top of the Stage.
+		const top =
+			portrait && topClearance > 0
+				? Math.max(
+						height * TOP_GAP,
+						topClearance - natural.height * ART_TOP * fit * zoom,
+					)
+				: height * TOP_GAP;
+		model.position.set(width / 2, top);
 	};
 	fitModel();
 	observer = new ResizeObserver(fitModel);
@@ -112,5 +129,11 @@ export async function mountLive2DRenderer(
 		lastUpdate = now;
 	});
 
-	return { destroy };
+	return {
+		destroy,
+		setTopClearance(clearancePx: number) {
+			topClearance = clearancePx;
+			fitModel();
+		},
+	};
 }
