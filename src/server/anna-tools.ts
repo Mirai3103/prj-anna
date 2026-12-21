@@ -1,5 +1,7 @@
 import { type InferUITools, jsonSchema, tool, type UIMessage } from "ai";
 import type { Db } from "#/db";
+import { BOARD_TILES, getTile, normalizeVietnamese } from "#/game/catalog";
+import type { BoardTile } from "#/game/types";
 import {
 	type DrawQuestionInput,
 	type DrawQuestionResult,
@@ -47,6 +49,106 @@ import {
 export interface DiceRoll {
 	dice: [number, number];
 	total: number;
+}
+
+export interface GetBoardTilesInput {
+	/** Số ô cần tra cứu (0–39). */
+	tile?: number;
+	/** Tên hoặc một phần tên ô cần tìm. */
+	search?: string;
+}
+
+export interface GetBoardTilesResult {
+	/** Các mục cách nhau bởi "; ", ví dụ `23|đất|Bài chòi, hát sắc bùa|9|4|6`. */
+	tiles: string;
+}
+
+const BOARD_KIND_LABELS: Record<BoardTile["kind"], string> = {
+	start: "bắt đầu",
+	school: "trường học",
+	property: "đất",
+	challenge: "thử thách",
+	support: "trợ năng",
+};
+
+function formatBoardTile(tile: BoardTile): string {
+	if (tile.kind === "property") {
+		return `${tile.index}|đất|${tile.name}|${tile.price}|${tile.rent}|${tile.resale}`;
+	}
+	return `${tile.index}|${BOARD_KIND_LABELS[tile.kind]}`;
+}
+
+/** Gộp các ô không phải đất cùng loại thành một mục `ô,ô,...|loại` cho gọn token. */
+function groupBoardTiles(tiles: readonly BoardTile[]): string[] {
+	const groups = new Map<BoardTile["kind"], number[]>();
+	for (const tile of tiles) {
+		const indices = groups.get(tile.kind) ?? [];
+		indices.push(tile.index);
+		groups.set(tile.kind, indices);
+	}
+	return [...groups].map(
+		([kind, indices]) => `${indices.join(",")}|${BOARD_KIND_LABELS[kind]}`,
+	);
+}
+
+function boardTilesResult(input: GetBoardTilesInput): GetBoardTilesResult {
+	if (input.tile !== undefined) {
+		const tile = getTile(input.tile);
+		return { tiles: tile ? formatBoardTile(tile) : "" };
+	}
+
+	const search = input.search?.trim() ?? "";
+	if (search) {
+		const needle = normalizeVietnamese(search);
+		const tokens = needle.split(" ").filter(Boolean);
+		const properties = BOARD_TILES.filter(
+			(tile): tile is Extract<BoardTile, { kind: "property" }> =>
+				tile.kind === "property",
+		);
+		const normalizedNames = new Map(
+			properties.map((tile) => [tile, normalizeVietnamese(tile.name)]),
+		);
+		const strict = properties.filter((tile) => {
+			const hay = normalizedNames.get(tile) ?? "";
+			const words = ` ${hay} `;
+			return (
+				hay.includes(needle) ||
+				tokens.every((token) => words.includes(` ${token} `))
+			);
+		});
+		const matchedProperties =
+			strict.length > 0
+				? strict
+				: properties.filter((tile) => {
+						const hay = normalizedNames.get(tile) ?? "";
+						const words = ` ${hay} `;
+						return tokens.some((token) => words.includes(` ${token} `));
+					});
+		const otherMatches = BOARD_TILES.filter((tile) => {
+			if (tile.kind === "property") return false;
+			const hay = normalizeVietnamese(BOARD_KIND_LABELS[tile.kind]);
+			const words = ` ${hay} `;
+			return (
+				hay.includes(needle) ||
+				tokens.every((token) => words.includes(` ${token} `))
+			);
+		});
+		return {
+			tiles: [
+				...groupBoardTiles(otherMatches),
+				...matchedProperties.map(formatBoardTile),
+			].join("; "),
+		};
+	}
+
+	const properties = BOARD_TILES.filter((tile) => tile.kind === "property");
+	const others = BOARD_TILES.filter((tile) => tile.kind !== "property");
+	return {
+		tiles: [
+			...groupBoardTiles(others),
+			...properties.map(formatBoardTile),
+		].join("; "),
+	};
 }
 
 export interface AnnaToolsDeps {
@@ -127,6 +229,30 @@ export function createAnnaTools({
 			}),
 			execute: async (): Promise<GetGameStateResult> =>
 				getGameState(db, conversationId, now()),
+		}),
+
+		get_board_tiles: tool({
+			description:
+				"Tra cứu sơ đồ bàn cờ 40 ô: tên ô, giá mua, tiền thuê và giá bán lại của từng ô Đất câu hỏi, dùng được cả trước khi bắt đầu Ván chơi. Không truyền gì để lấy toàn bộ bàn cờ; truyền search (tên ô) hoặc tile (số ô 0–39) để lọc cho gọn. Kết quả là chuỗi các mục cách nhau bởi dấu chấm phẩy: ô|loại|tên|giá mua|tiền thuê|giá bán lại cho ô đất, còn ô khác gộp dạng ô,ô,...|loại.",
+			inputSchema: jsonSchema<GetBoardTilesInput>({
+				type: "object",
+				properties: {
+					tile: {
+						type: "integer",
+						minimum: 0,
+						maximum: 39,
+						description: "Số ô cần tra cứu (0 đến 39).",
+					},
+					search: {
+						type: "string",
+						description:
+							"Tên hoặc một phần tên ô cần tìm, ví dụ Bài chòi hoặc Chùa Thiên Ấn.",
+					},
+				},
+				additionalProperties: false,
+			}),
+			execute: async (input): Promise<GetBoardTilesResult> =>
+				boardTilesResult(input),
 		}),
 
 		record_move_and_tile: tool({

@@ -18,7 +18,7 @@ describe("persona tĩnh của Nhân vật Lan (Quản trò)", () => {
 			now: () => new Date(Date.UTC(2026, 0, 1)),
 		});
 		const toolNames = Object.keys(tools);
-		expect(toolNames).toHaveLength(14);
+		expect(toolNames).toHaveLength(15);
 
 		for (const toolName of toolNames) {
 			expect(

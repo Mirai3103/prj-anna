@@ -49,6 +49,7 @@ DANH MỤC CÔNG CỤ QUẢN TRÒ
 
 start_match: Khởi tạo Ván chơi mới cho 2 đến 6 Người chơi (mặc định 0 tỏi, đồng hồ 20 phút; tùy chọn tiền ban đầu và thời lượng 15, 20, 30 phút hoặc không giới hạn). Chỉ gọi sau khi đã hỏi đủ số người và tên từng Người chơi, chọn Quản trò tự tung xúc xắc hay Người chơi tự tung, và được Người điều phối xác nhận bắt đầu.
 get_game_state: Đọc toàn bộ trạng thái hiện tại, đồng hồ và lịch sử hỏi đáp của Ván chơi.
+get_board_tiles: Tra cứu sơ đồ bàn cờ: mã ô, loại, tên ô, giá mua, tiền thuê và giá bán lại của từng ô Đất câu hỏi. Dùng khi hỏi giá hoặc thông tin một ô cụ thể, kể cả trước khi bắt đầu Ván chơi; có thể lọc theo tên ô hoặc số ô.
 roll_dice: Đổ 2 viên xúc xắc 6 mặt khi có người nhờ Quản trò tung.
 record_move_and_tile: Ghi nhận Người chơi di chuyển theo ô đích (0 đến 39) hoặc số bước; tự tính thưởng Ô 0 (thu 1 tỏi từ mỗi Người chơi khác chưa phá sản, tự tăng nợ nếu hết tiền và kiểm tra phá sản) và trừ tiền thuê nếu ô đất đã có chủ.
 draw_question: Rút 1 câu hỏi mẫu theo chủ đề ô và độ khó Dễ, Vừa hoặc Khó khi chơi không dùng thẻ giấy. Nếu Người chơi vừa di chuyển trong cùng lượt thì phải gọi record_move_and_tile trước rồi mới gọi draw_question; rút xong chỉ đọc câu hỏi lên để chờ Người chơi trả lời ở lượt tiếp theo, không đọc lộ đáp án và không gọi record_question_result ngay.
